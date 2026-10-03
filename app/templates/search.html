@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="notice">화면 준비 중 · 기능은 아직 연결되지 않았습니다.</p>
+<section class="panel" aria-labelledby="search-heading">
+  <h2 id="search-heading">약 찾기</h2>
+  <label for="query">약 이름 또는 증상 키워드</label>
+  <div class="input-row">
+    <input id="query" type="search" placeholder="검색어를 입력하세요" disabled>
+    <button type="button" disabled>검색</button>
+  </div>
+  <div class="empty">검색 결과가 표시될 공간입니다.</div>
+</section>
+{% endblock %}

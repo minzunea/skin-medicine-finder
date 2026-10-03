@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="notice">화면 준비 중 · 기능은 아직 연결되지 않았습니다.</p>
+{% include "compare/selection.html" %}
+<div class="columns">
+  {% include "compare/contraindications.html" %}
+  {% include "compare/duplicates.html" %}
+</div>
+{% endblock %}

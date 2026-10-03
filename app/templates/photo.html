@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="notice">화면 준비 중 · 기능은 아직 연결되지 않았습니다.</p>
+<section class="panel" aria-labelledby="photo-heading">
+  <h2 id="photo-heading">사진 업로드</h2>
+  <label for="image">피부 사진</label>
+  <input id="image" type="file" accept="image/jpeg,image/png" disabled>
+  <div class="empty">사진 미리보기와 분류 결과가 표시될 공간입니다.</div>
+  <button type="button" disabled>분류하기</button>
+</section>
+{% endblock %}
