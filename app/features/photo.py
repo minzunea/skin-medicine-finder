@@ -1,9 +1,11 @@
 import base64
 import io
 import json
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
+from threading import Lock
 
 import numpy as np
 import onnxruntime as ort
@@ -37,14 +39,21 @@ def download(url, path):
         return
     if _last_download_failure is not None and time.monotonic() - _last_download_failure < RETRY_AFTER:
         return
-    MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(".part")  # 받다가 끊겨도 깨진 파일이 남지 않게 임시 파일로 받은 뒤 이름 변경
+    tmp_path = None
     try:
-        with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response, open(tmp_path, "wb") as f:
-            f.write(response.read())
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # 프로세스가 여러 개여도 서로의 임시 파일을 덮어쓰지 않습니다.
+        with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response:
+            with tempfile.NamedTemporaryFile(
+                dir=path.parent, prefix=f".{path.name}.", suffix=".part", delete=False,
+            ) as f:
+                tmp_path = Path(f.name)
+                f.write(response.read())
+        # 완전히 쓰고 닫은 파일만 모델 경로에 공개합니다.
         tmp_path.replace(path)
     except OSError:  # 인터넷 연결 없음 등: 앱은 "모델 미설치" 안내를 보여줌
-        tmp_path.unlink(missing_ok=True)
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
         _last_download_failure = time.monotonic()
 
 
@@ -57,25 +66,29 @@ TOP_K = 3
 MIN_CONFIDENCE = 0.5
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 ALLOWED_TYPES = {"image/jpeg", "image/png"}
+IMAGE_MIME_TYPES = {"JPEG": "image/jpeg", "PNG": "image/png"}
 
 PAGE_CONTEXT = {"active": "photo", "title": "사진 분류", "description": "피부 사진의 분류 후보를 확인하는 공간입니다."}
 
 
 _model = None
+_model_lock = Lock()
 
 
 def load_model():
     """ONNX 세션과 라벨(모델 출력 순서의 한글 이름)을 함께 로드합니다. 둘 중 하나라도 없으면 None."""
     # 로드에 성공했을 때만 캐시하므로 모델 파일을 나중에 넣어도 서버 재시작 없이 인식합니다.
     global _model
-    if _model is None:
-        download_model()
-        if MODEL_PATH.exists() and LABELS_PATH.exists():
-            info = json.loads(LABELS_PATH.read_text(encoding="utf-8"))
-            labels = [info["korean"].get(name, name) for name in info["class_names"]]
-            session = ort.InferenceSession(str(MODEL_PATH), providers=["CPUExecutionProvider"])
-            _model = (session, labels)
-    return _model
+    # 동시 요청에서는 다운로드부터 세션 생성까지 한 번만 수행합니다.
+    with _model_lock:
+        if _model is None:
+            download_model()
+            if MODEL_PATH.exists() and LABELS_PATH.exists():
+                info = json.loads(LABELS_PATH.read_text(encoding="utf-8"))
+                labels = [info["korean"].get(name, name) for name in info["class_names"]]
+                session = ort.InferenceSession(str(MODEL_PATH), providers=["CPUExecutionProvider"])
+                _model = (session, labels)
+        return _model
 
 
 def classify(image: Image.Image):
@@ -104,20 +117,24 @@ def page(request: Request):
 
 
 @router.post("/photo", response_class=HTMLResponse)
-async def predict(request: Request, image: UploadFile | None = File(None)):
+def predict(request: Request, image: UploadFile | None = File(None)):
+    # Pillow·ONNX·다운로드는 동기 작업이므로 FastAPI의 스레드 풀에서 처리합니다.
     if image is None or not image.filename:
         return render(request, error="사진을 선택해 주세요.")
     if image.content_type not in ALLOWED_TYPES:
         return render(request, error="JPEG 또는 PNG 사진만 올릴 수 있습니다.")
 
-    data = await image.read(MAX_UPLOAD_BYTES + 1)
+    data = image.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         return render(request, error="10MB 이하의 사진만 올릴 수 있습니다.")
 
     try:
         picture = Image.open(io.BytesIO(data))
+        if picture.format not in IMAGE_MIME_TYPES:
+            picture.close()
+            return render(request, error="JPEG 또는 PNG 사진만 올릴 수 있습니다.")
         picture.load()
-    except (UnidentifiedImageError, OSError):
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         return render(request, error="사진 파일을 읽을 수 없습니다. 다른 파일을 선택해 주세요.")
 
     if load_model() is None:
@@ -127,7 +144,7 @@ async def predict(request: Request, image: UploadFile | None = File(None)):
         results = classify(picture)
     except ValueError:
         return render(request, error="모델과 labels.json이 맞지 않습니다. 같은 버전의 두 파일을 함께 넣어 주세요.")
-    preview = f"data:{image.content_type};base64,{base64.b64encode(data).decode()}"
+    preview = f"data:{IMAGE_MIME_TYPES[picture.format]};base64,{base64.b64encode(data).decode()}"
     return render(
         request,
         results=results,
