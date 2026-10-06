@@ -1,14 +1,30 @@
+import sqlite3
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
-
 from app.views import templates
+from app.services.duplicates import compare_ingredients
+from app.services.ingredient_data import load_drugs
 
 router = APIRouter(prefix="/compare/duplicates")
 
 
 @router.get("", response_class=HTMLResponse)
-def block(request: Request):
-    """이 기능의 블록만 렌더링하는 개발용 경로."""
-    return templates.TemplateResponse(
-        request=request, name="compare/duplicates.html", context={}
-    )
+def page(request: Request):
+    selected = request.query_params.getlist("item_seq")
+    context = {"active": "compare", "title": "동일성분 중복 확인",
+               "description": "선택한 약의 유효성분을 원료코드로 비교합니다.",
+               "selected": selected, "result": None, "error": None,
+               "drugs": {}, "metadata": None}
+    status = 200
+    try:
+        drugs, metadata = load_drugs()
+        context.update(drugs=drugs, metadata=metadata)
+        if "check" in request.query_params:
+            context["result"] = compare_ingredients(selected, drugs)
+    except ValueError as error:
+        context["error"] = str(error)
+        status = 400
+    except (sqlite3.Error, OSError):
+        context["error"] = "성분 자료를 불러오지 못했습니다. DB 설정과 자료를 확인해 주세요."
+        status = 503
+    return templates.TemplateResponse(request=request, name="duplicates.html", context=context, status_code=status)
