@@ -4,16 +4,17 @@ from fastapi.responses import HTMLResponse
 from app.views import templates
 from app.services.duplicates import compare_ingredients
 from app.services.ingredient_data import load_drugs
+from app.services.selection import selected_items, selection_url
 
 router = APIRouter(prefix="/compare/duplicates")
 
 
 @router.get("", response_class=HTMLResponse)
 def page(request: Request):
-    selected = request.query_params.getlist("item_seq")
+    selected = selected_items(request)
     context = {"active": "compare", "title": "동일성분 중복 확인",
                "description": "선택한 약의 유효성분을 원료코드로 비교합니다.",
-               "selected": selected, "result": None, "error": None,
+               "search_url": selection_url("/", selected), "compare_url": selection_url("/compare", selected), "selected": selected, "result": None, "error": None,
                "drugs": {}, "metadata": None}
     status = 200
     try:

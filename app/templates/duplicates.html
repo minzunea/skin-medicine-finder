@@ -9,6 +9,7 @@
   <h2 id="choose-heading">비교할 약 선택</h2>
   <p id="selection-help" class="muted">서로 다른 약을 2~5개 선택해 주세요.</p>
   <form action="/compare/duplicates" method="get">
+    {% for seq in selected if seq not in drugs %}<input type="hidden" name="item_seq" value="{{ seq }}">{% endfor %}
     <fieldset aria-describedby="selection-help">
       <legend>약 목록</legend>
       {% for item_seq, drug in drugs.items() %}
@@ -39,5 +40,6 @@
   <p class="muted">동일성분 비교 결과만으로 병용 안전성이나 과량 여부를 판단할 수 없습니다.</p>
 </section>
 {% endif %}
-<a class="action-link" href="/compare">약 비교로 돌아가기</a>
+<a class="action-link" href="{{ compare_url }}">약 비교로 돌아가기</a>
+<a class="action-link" href="{{ search_url }}">약 선택 수정</a>
 {% endblock %}

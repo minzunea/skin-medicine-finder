@@ -31,3 +31,7 @@ a:focus-visible { outline: 3px solid #26765a; outline-offset: 3px; }
 fieldset { border: 1px solid #dce6df; border-radius: 8px; margin-bottom: 20px; padding: 16px; }
 fieldset input[type="checkbox"] { width: auto; margin-right: 8px; accent-color: #176447; }
 button:focus-visible, input:focus-visible { outline: 3px solid #26765a; outline-offset: 3px; }
+
+.drug-results { padding-left: 20px; }
+.drug-results > li { margin: 16px 0; }
+.drug-results form { display: inline-block; margin-left: 12px; }
