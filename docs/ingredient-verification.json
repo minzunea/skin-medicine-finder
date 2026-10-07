@@ -1,0 +1,692 @@
+{
+  "method": "공개 상세 HTML의 기본정보·유효성분 표와 로컬 DB/API 원본 대조. 원료코드는 표 행에 포함된 페이지 데이터에서 확인.",
+  "scope": "현재 로컬 표본 10품목; 전체 자료 검증·의학적 안전성 검증 아님",
+  "verified_scope": "품목코드·제품명·일반의약품 여부·유효성분명·원료코드·원료 행 단위. 함량은 별도 상태로 기록.",
+  "summary": {
+    "composition": {
+      "verified": 10
+    },
+    "quantity": {
+      "verified": 6,
+      "unverified": 4
+    }
+  },
+  "records": [
+    {
+      "item_seq": "202005623",
+      "name": "어린이타이레놀산160밀리그램(아세트아미노펜)",
+      "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202005623",
+      "checked_at": "2026-10-07T03:37:56.963108+00:00",
+      "status": "verified",
+      "retrieval": "saved-html",
+      "page_retrieved_at": "2026-10-07T03:36:39.453344+00:00",
+      "html_sha256": "34460577dc15610cc28b843ff77a53e9627d3c9188a37ac37b9eb5857464ad49",
+      "checks": {
+        "item_seq": true,
+        "product_name": true,
+        "otc": true,
+        "db_codes_and_names": true,
+        "page_embedded_codes_match_visible_names": true,
+        "api_ingredient_and_unit_rows": true
+      },
+      "quantity_status": "verified",
+      "quantity_note": "",
+      "api_quantity_rows": [
+        {
+          "code": "M279100",
+          "name": "아세트아미노펜과립",
+          "quantity": "177.778",
+          "unit": "밀리그램"
+        }
+      ],
+      "page_ingredients": [
+        {
+          "name": "아세트아미노펜과립",
+          "quantity": "177.778",
+          "unit": "밀리그램",
+          "code": "M279100",
+          "embedded_name_matches_visible": true
+        }
+      ],
+      "db_ingredient_count": 1,
+      "api_row_count": 1
+    },
+    {
+      "item_seq": "202106092",
+      "name": "타이레놀정500밀리그람(아세트아미노펜)",
+      "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202106092",
+      "checked_at": "2026-10-07T03:37:56.969296+00:00",
+      "status": "verified",
+      "retrieval": "saved-html",
+      "page_retrieved_at": "2026-10-07T03:36:43.532530+00:00",
+      "html_sha256": "481a5aedb6d04d425556006b1e2b7267ad8d80b182720cf7855fc11f9a749315",
+      "checks": {
+        "item_seq": true,
+        "product_name": true,
+        "otc": true,
+        "db_codes_and_names": true,
+        "page_embedded_codes_match_visible_names": true,
+        "api_ingredient_and_unit_rows": true
+      },
+      "quantity_status": "verified",
+      "quantity_note": "",
+      "api_quantity_rows": [
+        {
+          "code": "M040353",
+          "name": "아세트아미노펜",
+          "quantity": "500",
+          "unit": "밀리그램"
+        }
+      ],
+      "page_ingredients": [
+        {
+          "name": "아세트아미노펜",
+          "quantity": "500",
+          "unit": "밀리그램",
+          "code": "M040353",
+          "embedded_name_matches_visible": true
+        }
+      ],
+      "db_ingredient_count": 1,
+      "api_row_count": 1
+    },
+    {
+      "item_seq": "202106954",
+      "name": "타이레놀콜드-에스정",
+      "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202106954",
+      "checked_at": "2026-10-07T03:37:56.974440+00:00",
+      "status": "verified",
+      "retrieval": "saved-html",
+      "page_retrieved_at": "2026-10-07T03:36:51.062421+00:00",
+      "html_sha256": "e50b81ce0c7f1f3fe1a7fb91394acf0ec5ef32f605590c450ef17d555c5a6903",
+      "checks": {
+        "item_seq": true,
+        "product_name": true,
+        "otc": true,
+        "db_codes_and_names": true,
+        "page_embedded_codes_match_visible_names": true,
+        "api_ingredient_and_unit_rows": true
+      },
+      "quantity_status": "unverified",
+      "quantity_note": "API QNT 누락 또는 공개 페이지 분량 행과의 표현 차이. 함량 판정에 사용하지 않음.",
+      "api_quantity_rows": [
+        {
+          "code": "M040353",
+          "name": "아세트아미노펜",
+          "quantity": null,
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M203364",
+          "name": "슈도에페드린염산염",
+          "quantity": null,
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M202983",
+          "name": "덱스트로메토르판브롬화수소산염",
+          "quantity": null,
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M223211",
+          "name": "클로르페니라민말레산염",
+          "quantity": null,
+          "unit": "밀리그램"
+        }
+      ],
+      "page_ingredients": [
+        {
+          "name": "아세트아미노펜",
+          "quantity": "325.00",
+          "unit": "밀리그램",
+          "code": "M040353",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "슈도에페드린염산염",
+          "quantity": "30.00",
+          "unit": "밀리그램",
+          "code": "M203364",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "덱스트로메토르판브롬화수소산염",
+          "quantity": "15.00",
+          "unit": "밀리그램",
+          "code": "M202983",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "클로르페니라민말레산염",
+          "quantity": "2.00",
+          "unit": "밀리그램",
+          "code": "M223211",
+          "embedded_name_matches_visible": true
+        }
+      ],
+      "db_ingredient_count": 4,
+      "api_row_count": 4
+    },
+    {
+      "item_seq": "202200407",
+      "name": "타이레놀8시간이알서방정(아세트아미노펜)",
+      "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202200407",
+      "checked_at": "2026-10-07T03:37:56.979827+00:00",
+      "status": "verified",
+      "retrieval": "saved-html",
+      "page_retrieved_at": "2026-10-07T03:36:58.699979+00:00",
+      "html_sha256": "860eea0a44b382eef710fe25c786fdcba538d1294ce26f5010637b204dd60a5b",
+      "checks": {
+        "item_seq": true,
+        "product_name": true,
+        "otc": true,
+        "db_codes_and_names": true,
+        "page_embedded_codes_match_visible_names": true,
+        "api_ingredient_and_unit_rows": true
+      },
+      "quantity_status": "unverified",
+      "quantity_note": "API QNT 누락 또는 공개 페이지 분량 행과의 표현 차이. 함량 판정에 사용하지 않음.",
+      "api_quantity_rows": [
+        {
+          "code": "M040353",
+          "name": "아세트아미노펜",
+          "quantity": "650.00",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M040353",
+          "name": "아세트아미노펜",
+          "quantity": null,
+          "unit": "밀리그램"
+        }
+      ],
+      "page_ingredients": [
+        {
+          "name": "아세트아미노펜",
+          "quantity": "325.00",
+          "unit": "밀리그램",
+          "code": "M040353",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "아세트아미노펜",
+          "quantity": "325.00",
+          "unit": "밀리그램",
+          "code": "M040353",
+          "embedded_name_matches_visible": true
+        }
+      ],
+      "db_ingredient_count": 1,
+      "api_row_count": 2
+    },
+    {
+      "item_seq": "202200525",
+      "name": "어린이타이레놀현탁액(아세트아미노펜)",
+      "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202200525",
+      "checked_at": "2026-10-07T03:37:56.985394+00:00",
+      "status": "verified",
+      "retrieval": "saved-html",
+      "page_retrieved_at": "2026-10-07T03:37:03.260017+00:00",
+      "html_sha256": "c1c50853bebd17ed17ccee12abcc3af4b8e1f0cb2b26a4d49f11ecb31399aba3",
+      "checks": {
+        "item_seq": true,
+        "product_name": true,
+        "otc": true,
+        "db_codes_and_names": true,
+        "page_embedded_codes_match_visible_names": true,
+        "api_ingredient_and_unit_rows": true
+      },
+      "quantity_status": "verified",
+      "quantity_note": "",
+      "api_quantity_rows": [
+        {
+          "code": "M281939",
+          "name": "아세트아미노펜(미분화)",
+          "quantity": "3.2",
+          "unit": "그램"
+        }
+      ],
+      "page_ingredients": [
+        {
+          "name": "아세트아미노펜(미분화)",
+          "quantity": "3.2",
+          "unit": "그램",
+          "code": "M281939",
+          "embedded_name_matches_visible": true
+        }
+      ],
+      "db_ingredient_count": 1,
+      "api_row_count": 1
+    },
+    {
+      "item_seq": "202200658",
+      "name": "우먼스타이레놀정",
+      "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202200658",
+      "checked_at": "2026-10-07T03:37:56.989808+00:00",
+      "status": "verified",
+      "retrieval": "saved-html",
+      "page_retrieved_at": "2026-10-07T03:37:08.810555+00:00",
+      "html_sha256": "cf28f33396d8f92d8514b1d19960910364c7a9f3ad79b6ca08bc175e1e01115c",
+      "checks": {
+        "item_seq": true,
+        "product_name": true,
+        "otc": true,
+        "db_codes_and_names": true,
+        "page_embedded_codes_match_visible_names": true,
+        "api_ingredient_and_unit_rows": true
+      },
+      "quantity_status": "verified",
+      "quantity_note": "",
+      "api_quantity_rows": [
+        {
+          "code": "M040353",
+          "name": "아세트아미노펜",
+          "quantity": "500",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M082487",
+          "name": "파마브롬",
+          "quantity": "25",
+          "unit": "밀리그램"
+        }
+      ],
+      "page_ingredients": [
+        {
+          "name": "아세트아미노펜",
+          "quantity": "500",
+          "unit": "밀리그램",
+          "code": "M040353",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "파마브롬",
+          "quantity": "25",
+          "unit": "밀리그램",
+          "code": "M082487",
+          "embedded_name_matches_visible": true
+        }
+      ],
+      "db_ingredient_count": 2,
+      "api_row_count": 2
+    },
+    {
+      "item_seq": "202201300",
+      "name": "타이레놀산500밀리그램(아세트아미노펜)",
+      "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202201300",
+      "checked_at": "2026-10-07T03:37:56.994271+00:00",
+      "status": "verified",
+      "retrieval": "saved-html",
+      "page_retrieved_at": "2026-10-07T03:37:12.516084+00:00",
+      "html_sha256": "f8ed2f53341d92c953e1c03e72e79edef054cc054c43877cecb228a8ad377f03",
+      "checks": {
+        "item_seq": true,
+        "product_name": true,
+        "otc": true,
+        "db_codes_and_names": true,
+        "page_embedded_codes_match_visible_names": true,
+        "api_ingredient_and_unit_rows": true
+      },
+      "quantity_status": "unverified",
+      "quantity_note": "API QNT 누락 또는 공개 페이지 분량 행과의 표현 차이. 함량 판정에 사용하지 않음.",
+      "api_quantity_rows": [
+        {
+          "code": "M262287",
+          "name": "아세트아미노펜 과립",
+          "quantity": null,
+          "unit": "밀리그램"
+        }
+      ],
+      "page_ingredients": [
+        {
+          "name": "아세트아미노펜 과립",
+          "quantity": "555.556",
+          "unit": "밀리그램",
+          "code": "M262287",
+          "embedded_name_matches_visible": true
+        }
+      ],
+      "db_ingredient_count": 1,
+      "api_row_count": 1
+    },
+    {
+      "item_seq": "196800036",
+      "name": "판콜에이내복액",
+      "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=196800036",
+      "checked_at": "2026-10-07T03:37:56.998116+00:00",
+      "status": "verified",
+      "retrieval": "saved-html",
+      "page_retrieved_at": "2026-10-07T03:37:22.487937+00:00",
+      "html_sha256": "101b4140828585630d54d5c025d968ec61c9f034b812d70901d828b931b7a5b9",
+      "checks": {
+        "item_seq": true,
+        "product_name": true,
+        "otc": true,
+        "db_codes_and_names": true,
+        "page_embedded_codes_match_visible_names": true,
+        "api_ingredient_and_unit_rows": true
+      },
+      "quantity_status": "verified",
+      "quantity_note": "",
+      "api_quantity_rows": [
+        {
+          "code": "M040353",
+          "name": "아세트아미노펜",
+          "quantity": "300.0",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M050058",
+          "name": "구아이페네신",
+          "quantity": "80.0",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M223287",
+          "name": "펜톡시베린시트르산염",
+          "quantity": "15.0",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M222724",
+          "name": "페닐레프린염산염",
+          "quantity": "10.0",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M223211",
+          "name": "클로르페니라민말레산염",
+          "quantity": "2.5",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M223183",
+          "name": "카페인무수물",
+          "quantity": "30.0",
+          "unit": "밀리그램"
+        }
+      ],
+      "page_ingredients": [
+        {
+          "name": "아세트아미노펜",
+          "quantity": "300.0",
+          "unit": "밀리그램",
+          "code": "M040353",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "구아이페네신",
+          "quantity": "80.0",
+          "unit": "밀리그램",
+          "code": "M050058",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "펜톡시베린시트르산염",
+          "quantity": "15.0",
+          "unit": "밀리그램",
+          "code": "M223287",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "페닐레프린염산염",
+          "quantity": "10.0",
+          "unit": "밀리그램",
+          "code": "M222724",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "클로르페니라민말레산염",
+          "quantity": "2.5",
+          "unit": "밀리그램",
+          "code": "M223211",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "카페인무수물",
+          "quantity": "30.0",
+          "unit": "밀리그램",
+          "code": "M223183",
+          "embedded_name_matches_visible": true
+        }
+      ],
+      "db_ingredient_count": 6,
+      "api_row_count": 6
+    },
+    {
+      "item_seq": "198900672",
+      "name": "판콜에스내복액",
+      "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=198900672",
+      "checked_at": "2026-10-07T03:37:57.010235+00:00",
+      "status": "verified",
+      "retrieval": "saved-html",
+      "page_retrieved_at": "2026-10-07T03:37:27.950733+00:00",
+      "html_sha256": "163e0de08321c8fdb31f96e9923b3fe54c09938f283effd49de235600025cd70",
+      "checks": {
+        "item_seq": true,
+        "product_name": true,
+        "otc": true,
+        "db_codes_and_names": true,
+        "page_embedded_codes_match_visible_names": true,
+        "api_ingredient_and_unit_rows": true
+      },
+      "quantity_status": "verified",
+      "quantity_note": "",
+      "api_quantity_rows": [
+        {
+          "code": "M040353",
+          "name": "아세트아미노펜",
+          "quantity": "300.0",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M204422",
+          "name": "dl-메틸에페드린염산염",
+          "quantity": "17.5",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M223211",
+          "name": "클로르페니라민말레산염",
+          "quantity": "2.5",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M223183",
+          "name": "카페인무수물",
+          "quantity": "30.0",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M050058",
+          "name": "구아이페네신",
+          "quantity": "83.3",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M040353",
+          "name": "아세트아미노펜",
+          "quantity": "300.0",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M204422",
+          "name": "dl-메틸에페드린염산염",
+          "quantity": "17.5",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M223211",
+          "name": "클로르페니라민말레산염",
+          "quantity": "2.5",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M223183",
+          "name": "카페인무수물",
+          "quantity": "30.0",
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M050058",
+          "name": "구아이페네신",
+          "quantity": "83.3",
+          "unit": "밀리그램"
+        }
+      ],
+      "page_ingredients": [
+        {
+          "name": "아세트아미노펜",
+          "quantity": "300.0",
+          "unit": "밀리그램",
+          "code": "M040353",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "dl-메틸에페드린염산염",
+          "quantity": "17.5",
+          "unit": "밀리그램",
+          "code": "M204422",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "클로르페니라민말레산염",
+          "quantity": "2.5",
+          "unit": "밀리그램",
+          "code": "M223211",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "카페인무수물",
+          "quantity": "30.0",
+          "unit": "밀리그램",
+          "code": "M223183",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "구아이페네신",
+          "quantity": "83.3",
+          "unit": "밀리그램",
+          "code": "M050058",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "아세트아미노펜",
+          "quantity": "300.0",
+          "unit": "밀리그램",
+          "code": "M040353",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "dl-메틸에페드린염산염",
+          "quantity": "17.5",
+          "unit": "밀리그램",
+          "code": "M204422",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "클로르페니라민말레산염",
+          "quantity": "2.5",
+          "unit": "밀리그램",
+          "code": "M223211",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "카페인무수물",
+          "quantity": "30.0",
+          "unit": "밀리그램",
+          "code": "M223183",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "구아이페네신",
+          "quantity": "83.3",
+          "unit": "밀리그램",
+          "code": "M050058",
+          "embedded_name_matches_visible": true
+        }
+      ],
+      "db_ingredient_count": 5,
+      "api_row_count": 10
+    },
+    {
+      "item_seq": "201802134",
+      "name": "판콜아이콜드시럽",
+      "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=201802134",
+      "checked_at": "2026-10-07T03:37:57.015724+00:00",
+      "status": "verified",
+      "retrieval": "saved-html",
+      "page_retrieved_at": "2026-10-07T03:37:32.874925+00:00",
+      "html_sha256": "9d771c95e6e7aa594c3d7d75c5c1f8c2c4b3de9927d3f6e547e3ca90877140a2",
+      "checks": {
+        "item_seq": true,
+        "product_name": true,
+        "otc": true,
+        "db_codes_and_names": true,
+        "page_embedded_codes_match_visible_names": true,
+        "api_ingredient_and_unit_rows": true
+      },
+      "quantity_status": "unverified",
+      "quantity_note": "API QNT 누락 또는 공개 페이지 분량 행과의 표현 차이. 함량 판정에 사용하지 않음.",
+      "api_quantity_rows": [
+        {
+          "code": "M040353",
+          "name": "아세트아미노펜",
+          "quantity": null,
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M264046",
+          "name": "DL-메틸에페드린염산염",
+          "quantity": null,
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M050058",
+          "name": "구아이페네신",
+          "quantity": null,
+          "unit": "밀리그램"
+        },
+        {
+          "code": "M222973",
+          "name": "디펜히드라민염산염",
+          "quantity": null,
+          "unit": "밀리그램"
+        }
+      ],
+      "page_ingredients": [
+        {
+          "name": "아세트아미노펜",
+          "quantity": "150.0",
+          "unit": "밀리그램",
+          "code": "M040353",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "DL-메틸에페드린염산염",
+          "quantity": "9.375",
+          "unit": "밀리그램",
+          "code": "M264046",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "구아이페네신",
+          "quantity": "31.25",
+          "unit": "밀리그램",
+          "code": "M050058",
+          "embedded_name_matches_visible": true
+        },
+        {
+          "name": "디펜히드라민염산염",
+          "quantity": "9.375",
+          "unit": "밀리그램",
+          "code": "M222973",
+          "embedded_name_matches_visible": true
+        }
+      ],
+      "db_ingredient_count": 4,
+      "api_row_count": 4
+    }
+  ]
+}
