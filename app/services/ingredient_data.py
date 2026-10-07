@@ -3,6 +3,7 @@ import os
 import sqlite3
 from pathlib import Path
 from app.services.duplicates import Drug, Ingredient
+from app.config import load_local_settings
 
 SAMPLE_DRUGS = {
     "SAMPLE-A": Drug("SAMPLE-A", "샘플 단일제 A", (Ingredient("SAMPLE-001", "가상 유효성분 가"),)),
@@ -13,6 +14,7 @@ SAMPLE_DRUGS = {
 
 
 def load_drugs():
+    load_local_settings()
     db_path = os.environ.get("INGREDIENT_DB_PATH")
     if not db_path:
         return SAMPLE_DRUGS, {"sample": True, "source": "로직 검증용 가상 데이터", "as_of": "실제 의약품 자료 아님"}

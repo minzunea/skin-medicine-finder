@@ -62,3 +62,29 @@ class PipelineTests(unittest.TestCase):
             ingredients.write_text('item_seq,ingredient_code,ingredient_name\n')
             with self.assertRaises(ValueError):
                 build_database(drugs, ingredients, output, 'verified source', '2026-10-07')
+
+
+class MappingTests(unittest.TestCase):
+    def test_deduplicates_layers_and_checks_full_composition(self):
+        from scripts.sync_ingredient_subset import map_ingredients
+        detail = {'ITEM_SEQ': 'A', 'MATERIAL_NAME': '성분명 : active|분량 : 1;성분명 : active|분량 : 2;성분명 : second|분량 : 1'}
+        rows = [{'ITEM_SEQ': 'A', 'MTRAL_CODE': '001', 'MTRAL_NM': 'active'},
+                {'ITEM_SEQ': 'A', 'MTRAL_CODE': '001', 'MTRAL_NM': 'active'},
+                {'ITEM_SEQ': 'A', 'MTRAL_CODE': '002', 'MTRAL_NM': 'second'}]
+        mapped, complete = map_ingredients(detail, rows, True)
+        self.assertEqual(len(mapped), 2)
+        self.assertTrue(complete)
+        self.assertFalse(map_ingredients(detail, rows[:-1], True)[1])
+        self.assertFalse(map_ingredients(detail, rows, False)[1])
+
+    def test_excludes_unmatched_material_and_rejects_wrong_drug(self):
+        from scripts.sync_ingredient_subset import map_ingredients
+        detail = {'ITEM_SEQ': 'A', 'MATERIAL_NAME': '성분명 : active|분량 : 1'}
+        rows = [{'ITEM_SEQ': 'A', 'MTRAL_CODE': '001', 'MTRAL_NM': 'active'},
+                {'ITEM_SEQ': 'A', 'MTRAL_CODE': '002', 'MTRAL_NM': 'unmatched'}]
+        mapped, complete = map_ingredients(detail, rows, True)
+        self.assertEqual([i['ingredient_code'] for i in mapped], ['001'])
+        self.assertFalse(complete)
+        rows[0]['ITEM_SEQ'] = 'OTHER'
+        with self.assertRaises(ValueError):
+            map_ingredients(detail, rows, True)
