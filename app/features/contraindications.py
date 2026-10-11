@@ -12,10 +12,10 @@ API_KEY = os.getenv("DUR_API_KEY")
 
 @router.get("", response_class=HTMLResponse)
 async def show_form(request: Request):
-    # 초기 화면: 결과 없음
     return templates.TemplateResponse("compare/contraindications.html", {
         "request": request,
-        "result": None
+        "result": None,
+        "items": []   # 빈 리스트라도 넘겨주기
     })
 
 @router.post("", response_class=HTMLResponse)
