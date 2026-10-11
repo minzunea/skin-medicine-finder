@@ -1,6 +1,7 @@
 """원료코드 기준 비교. 데이터 미확인 상태는 중복 결과와 독립적이다."""
 from collections import defaultdict
 from dataclasses import dataclass
+from app.schemas import MIN_COMPARE_ITEMS, MAX_SELECTED_ITEMS, DuplicateResult
 
 
 @dataclass(frozen=True)
@@ -17,10 +18,10 @@ class Drug:
     complete: bool = True
 
 
-def compare_ingredients(item_seqs: list[str], drugs: dict[str, Drug]) -> dict:
+def compare_ingredients(item_seqs: list[str], drugs: dict[str, Drug]) -> DuplicateResult:
     selected = sorted(set(item_seqs))
-    if not 2 <= len(selected) <= 5:
-        raise ValueError("서로 다른 약을 2~5개 선택해 주세요.")
+    if not MIN_COMPARE_ITEMS <= len(selected) <= MAX_SELECTED_ITEMS:
+        raise ValueError(f"서로 다른 약을 {MIN_COMPARE_ITEMS}~{MAX_SELECTED_ITEMS}개 선택해 주세요.")
     groups = defaultdict(dict)
     names = {}
     unverified = []

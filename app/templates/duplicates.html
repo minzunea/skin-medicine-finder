@@ -7,7 +7,7 @@
 {% if metadata %}
 <section class="panel" aria-labelledby="choose-heading">
   <h2 id="choose-heading">비교할 약 선택</h2>
-  <p id="selection-help" class="muted">서로 다른 약을 2~5개 선택해 주세요.</p>
+  <p id="selection-help" class="muted">서로 다른 약을 {{ min_compare_items }}~{{ max_selected_items }}개 선택해 주세요.</p>
   <form action="/compare/duplicates" method="get">
     {% for seq in selected if seq not in drugs %}<input type="hidden" name="item_seq" value="{{ seq }}">{% endfor %}
     <fieldset aria-describedby="selection-help">

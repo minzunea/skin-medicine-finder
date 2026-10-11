@@ -18,7 +18,7 @@
         <input type="hidden" name="q" value="{{ query }}">
         {% for seq in selected %}<input type="hidden" name="item_seq" value="{{ seq }}">{% endfor %}
         <input type="hidden" name="item_seq" value="{{ drug.item_seq }}">
-        <button class="action" type="submit" aria-label="{{ drug.name }} 선택" {% if selected|length >= 5 %}disabled{% endif %}>선택</button>
+        <button class="action" type="submit" aria-label="{{ drug.name }} 선택" {% if selected|length >= max_selected_items %}disabled{% endif %}>선택</button>
       </form>{% endif %}
     </li>{% endfor %}</ul>{% else %}<p>검색 결과가 없습니다.</p>{% endif %}
   {% endif %}
