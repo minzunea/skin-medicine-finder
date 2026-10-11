@@ -2,6 +2,8 @@
 
 상태: **팀 리뷰용 제안과 현재 구현 기록**. 이 브랜치의 PR을 검토·병합한 뒤 `main`에 있는 문서를 확정 기준으로 사용한다. 채팅·Basecamp 댓글·개인 브랜치만으로 팀 규칙이 변경된 것으로 보지 않는다.
 
+공유·리뷰: [Basecamp 안내](https://app.basecamp.com/6263407/buckets/48868647/messages/10393366933) · [PR #2](https://github.com/sangjaepark0000/skin-medicine-finder/pull/2) · [통합 지원 요청 #3](https://github.com/sangjaepark0000/skin-medicine-finder/issues/3). 최신 코드는 저장소에서, 진행·지원 요청은 해당 Basecamp To-do와 이슈에서 확인한다.
+
 ## 1. 정보별 기준 위치
 
 | 정보 | 기준 위치 | 업데이트 방법 |
