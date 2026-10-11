@@ -21,8 +21,10 @@ async def show_form(request: Request):
 @router.post("", response_class=HTMLResponse)
 async def check_contraindications(
     request: Request,
-    items: list[str] = Form(...)
+    drug1: str = Form(...),
+    drug2: str = Form(...)
 ):
+    items = [drug1, drug2]
     try:
         async with httpx.AsyncClient() as client:
             response = await client.post(
@@ -45,3 +47,4 @@ async def check_contraindications(
         "items": items,
         "result": result
     })
+
