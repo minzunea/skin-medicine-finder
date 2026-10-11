@@ -38,6 +38,50 @@ py -m venv .venv
 
 `requirements.txt`는 기본 의존성 범위, `requirements.lock.txt`는 현재 실행 확인한 환경의 고정 버전 목록입니다. Python 3.14.7에서 화면 렌더링을 확인했습니다. 다른 Python 버전에서의 실행과 모델 라이브러리 호환성은 별도로 확인해야 합니다.
 
+<a id="api-key-setup"></a>
+
+## API 키 설정
+
+| 실행 목적 | API 키 | DB 설정 |
+|---|---|---|
+| 샘플 화면·기본 테스트 | 불필요 | `INGREDIENT_DB_PATH`를 비움 |
+| 이미 만들어진 실제 성분 DB 조회 | 불필요 | 로컬 DB 경로 지정 |
+| 공공 API에서 실제 데이터 수집·갱신 | 필요 | 수집 후 DB 경로 지정 |
+
+API 수집을 할 사람은 의약품 제품 허가정보 활용신청으로 발급받은 본인 키를 설정합니다. 팀원 모두가 화면을 보기 위해 키를 발급받을 필요는 없습니다. 키 값을 공유하는 대신 이 설정 방법을 공유합니다.
+
+1. 저장소 루트에 `.env`가 **없을 때만** `.env.example`을 복사합니다. 기존 `.env`는 덮어쓰지 않습니다.
+
+   ```bash
+   if [ ! -f .env ]; then cp .env.example .env; fi
+   chmod 600 .env
+   ```
+
+   Windows PowerShell:
+
+   ```powershell
+   if (!(Test-Path .env)) { Copy-Item .env.example .env }
+   ```
+
+2. 편집기로 `.env`의 `MFDS_API_KEY`에 발급받은 일반 인증키(Decoding)를 넣습니다. 다음은 실제 값이 아닌 자리표시자입니다. 주성분 endpoint는 08 주소를 유지합니다.
+
+   ```dotenv
+   MFDS_API_KEY=발급받은_인증키
+   MFDS_INGREDIENT_ENDPOINT=https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtMcpnDtlInq08
+   INGREDIENT_DB_PATH=
+   ```
+
+3. 앱과 수집 스크립트가 `.env`를 자동으로 읽습니다. 기존 환경변수가 우선하므로 값이 반영되지 않으면 같은 이름의 환경변수 설정을 확인합니다. 앱 설정을 바꿨으면 서버를 종료하고 다시 실행합니다.
+4. 아래 명령으로 표본을 수집·검증해 `data/ingredients.db`를 만들 수 있습니다. 수집 범위·원본 재사용·검증 방법은 아래 실제 데이터 연결 절을 참조합니다.
+
+   ```bash
+   python scripts/sync_ingredient_subset.py --term 타이레놀 --term 판콜 --limit 10
+   ```
+
+5. 실제 DB를 화면에서 보려면 `.env`를 `INGREDIENT_DB_PATH=data/ingredients.db`로 바꾸고 서버를 다시 실행합니다. 샘플로 돌아가려면 값을 비웁니다. 기존 DB 조회에는 API를 호출하지 않습니다.
+
+`.env`·실제 DB·원본은 Git에서 제외됩니다. 키는 코드·PR·Basecamp·채팅·스크린샷에 넣지 않습니다. 공유할 때는 설정 완료 여부와 오류의 키 없는 요약만 남깁니다.
+
 ## 파일 구조
 
 ```text
@@ -71,7 +115,7 @@ skin-medicine-finder/
 
 ## 화면과 서버를 함께 개발하는 방식
 
-브라우저가 FastAPI 경로에 요청하면 Python에서 데이터를 처리하고 Jinja2 템플릿에 전달해 완성된 HTML을 반환합니다. 공통 레이아웃은 `base.html`에 있고 CSS도 같은 서버에서 제공합니다. 담당자가 자기 기능의 입력부터 결과 화면까지 함께 구현하는 방식입니다.
+브라우저가 FastAPI 경로에 요청하면 Python에서 데이터를 처리하고 Jinja2 템플릿에 전달해 완성된 HTML을 반환합니다. 공통 레이아웃은 `base.html`에 있고 CSS도 같은 서버에서 제공합니다. 기능별로 입력부터 결과 화면까지 함께 구현하는 방식입니다. 역할은 조율·리뷰 연락처이며 필요한 기능은 누구나 먼저 구현하고 PR로 공유할 수 있습니다.
 
 별도 프론트 프로젝트·개발 서버·빌드·배포와 화면/서버 간 JSON 연동 부담을 줄이기 위해 이 구조를 사용합니다. 기존 계획의 Python/FastAPI는 유지하며, 서버가 화면까지 렌더링하도록 공통 틀을 마련했습니다. 별도 프론트 프레임워크는 도입하지 않았습니다.
 
@@ -92,13 +136,13 @@ skin-medicine-finder/
 
 담당자는 자기 Python 파일에 요청 처리와 로직을, 대응하는 템플릿에 화면을 추가합니다. 새 요청 경로도 자기 파일의 `router`에 등록하면 되므로 `main.py`를 수정할 필요가 없습니다. 약 상세조회 화면과 경로는 아직 없습니다. 검색 담당자가 해당 파일에서 추가하면 됩니다.
 
-비교 화면은 선택 영역과 두 기능 템플릿을 include로 조립합니다. 병용금기와 동일성분 담당자는 각각 자기 블록만 수정합니다. `/compare/contraindications`는 개발용 HTML 조각입니다. `/compare/duplicates`는 약 선택 폼과 결과를 포함한 독립 화면입니다. 비교 화면의 동일성분 블록에서 이 화면으로 이동할 수 있습니다.
+비교 화면은 선택 영역과 두 기능 템플릿을 include로 조립합니다. 병용금기와 동일성분은 별도 블록으로 구현합니다. 다른 기능의 블록도 필요하면 수정할 수 있으며 진행 중인 작업과 겹치면 먼저 범위를 알립니다. `/compare/contraindications`는 개발용 HTML 조각입니다. `/compare/duplicates`는 약 선택 폼과 결과를 포함한 독립 화면입니다. 비교 화면의 동일성분 블록에서 이 화면으로 이동할 수 있습니다.
 
 `main.py`, `views.py`, `base.html`, `style.css`, 비교 화면 조립과 선택 영역은 공통 파일입니다. 수정 전 팀원과 조율합니다. 검색·비교·동일성분 화면은 GET 쿼리의 반복 `item_seq`로 선택 목록을 공유합니다. 독립 비교 화면에서도 선택을 바꿀 수 있습니다. 공통 DB와 e약은요 연결은 팀원 합의가 필요합니다. 현재는 블록마다 별도 입력·결과 처리를 개발할 수 있는 파일 경계만 마련했습니다.
 
 기능을 추가할 때 Python 로직의 결과를 템플릿에 전달하면 됩니다. 부분 갱신이 필요해질 때만 JavaScript 등을 추가합니다.
 
-## 담당 기능 개발 순서
+## 기능 개발 순서
 
 1. 실행 후 자기 기능 화면이 열리는지 확인합니다.
 2. 자기 템플릿에 입력 폼과 결과 영역을 만듭니다. 준비가 된 입력과 버튼의 `disabled`를 제거하고 폼의 `action`과 `method`를 자기 처리 경로에 연결합니다.
@@ -121,7 +165,7 @@ git commit -m "Implement ingredient duplicate check"
 git push -u origin feature/duplicates
 ```
 
-위 예시는 동일성분 담당용입니다. 각자 자기 기능 이름과 파일로 바꾸고 GitHub에서 `main` 대상 PR을 만듭니다.
+위 예시는 동일성분 기능입니다. 구현할 기능 이름과 파일로 바꾸고 GitHub에서 `main` 대상 PR을 만듭니다.
 
 ## 서버 실행
 
@@ -169,7 +213,7 @@ npm run test:e2e
 
 현재 08 버전 인증 호출과 실제 응답의 `ITEM_SEQ`, `MTRAL_CODE`, `MTRAL_NM` 및 품목 필터 `Item_seq`를 확인했습니다. `collect_ingredients.py`는 원본만 저장하며 자동으로 원본을 유효성분으로 확정하거나 DB 완료 표시를 하지 않습니다.
 
-1. [의약품 제품 허가정보](https://www.data.go.kr/data/15095677/openapi.do)를 활용신청하고 공식 주성분 오퍼레이션 URL과 요청·응답 명세를 확인합니다. 실제 키는 Git이나 채팅에 넣지 않고 로컬 환경변수 `MFDS_API_KEY`에 설정합니다. `.env.example`은 변수 안내입니다. 앱과 수집 스크립트는 로컬 `.env`의 지정된 변수만 읽으며, 기존 환경변수가 우선합니다.
+1. [의약품 제품 허가정보](https://www.data.go.kr/data/15095677/openapi.do)를 활용신청하고 공식 주성분 오퍼레이션 URL과 요청·응답 명세를 확인합니다. 키 설정은 위 [API 키 설정](#api-key-setup)을 따릅니다.
 2. `MFDS_INGREDIENT_ENDPOINT`에 공식 HTTPS URL을 설정하고 아래 명령으로 1개 페이지를 탐색합니다. 실패 시 인증키나 요청 URL을 로그에 출력하지 않습니다.
 
 ```bash
