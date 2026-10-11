@@ -1,12 +1,18 @@
 from fastapi import APIRouter, Request, Form
 from fastapi.responses import HTMLResponse
 from app.views import templates
+import httpx
+import os
 
-# 병용금기 라우터
 router = APIRouter(prefix="/compare/contraindications")
+
+# DUR API 엔드포인트와 인증 키 (환경변수에서 불러오기)
+API_URL = "https://api.dur.example/contraindications"
+API_KEY = os.getenv("DUR_API_KEY")
 
 @router.get("", response_class=HTMLResponse)
 async def show_form(request: Request):
+    # 초기 화면: 결과 없음
     return templates.TemplateResponse("compare/contraindications.html", {
         "request": request,
         "result": None
@@ -15,17 +21,27 @@ async def show_form(request: Request):
 @router.post("", response_class=HTMLResponse)
 async def check_contraindications(
     request: Request,
-    drug1: str = Form(...),
-    drug2: str = Form(...)
+    items: list[str] = Form(...)
 ):
-    if drug1.lower() == "aspirin" and drug2.lower() == "warfarin":
-        result = "병용금기 있음: 출혈 위험 증가"
-    else:
-        result = "병용금기 없음"
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                API_URL,
+                headers={"Authorization": f"Bearer {API_KEY}"},
+                json={"items": items}
+            )
+        if response.status_code == 200:
+            data = response.json()
+            result = data.get("contraindications", [])
+            if not result:
+                result = "검사 미완료 (일부 품목 미확인)"
+        else:
+            result = "API 오류 발생"
+    except Exception:
+        result = "API 연결 실패"
 
     return templates.TemplateResponse("compare/contraindications.html", {
         "request": request,
-        "drug1": drug1,
-        "drug2": drug2,
+        "items": items,
         "result": result
     })
