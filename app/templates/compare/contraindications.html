@@ -6,13 +6,15 @@
   <form method="post" action="/compare/contraindications">
     <div>
       <label for="drug1">약물 1:</label>
-      <input type="text" id="drug1" name="drug1" required>
-    </div>
+      <input type="text" id="drug1" name="drug1"
+       value="{{ items[0] if items is defined and items|length > 0 else '' }}"
+       required>    </div>
 
     <div>
       <label for="drug2">약물 2:</label>
-      <input type="text" id="drug2" name="drug2" required>
-    </div>
+      <input type="text" id="drug2" name="drug2"
+       value="{{ items[1] if items is defined and items|length > 1 else '' }}"
+       required>    </div>
 
     <button type="submit">확인하기</button>
   </form>
