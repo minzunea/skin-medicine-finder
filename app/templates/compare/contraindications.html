@@ -5,12 +5,12 @@
   <!-- 입력 폼 -->
   <form method="post" action="/compare/contraindications">
     <div>
-      <label for="drug1">약물 1:</label>
-      <input type="text" id="drug1" name="drug1" required>
+      <label for="item1">약물 1:</label>
+      <input type="text" id="item1" name="items" required>
     </div>
     <div>
-      <label for="drug2">약물 2:</label>
-      <input type="text" id="drug2" name="drug2" required>
+      <label for="item2">약물 2:</label>
+      <input type="text" id="item2" name="items" required>
     </div>
     <button type="submit">확인하기</button>
   </form>
@@ -18,8 +18,8 @@
   <!-- 결과 표시 -->
   {% if result %}
   <div class="result">
-    <p><strong>검사 결과:</strong> {{ result }}</p>
-    <p><strong>선택한 약:</strong> {{ items }}</p>
+    <p><strong>병용검사 결과:</strong> {{ result }}</p>
+    <p><strong>선택한 약:</strong> {{ items|join(', ') }}</p>
   </div>
-{% endif %}
+  {% endif %}
 </section>
