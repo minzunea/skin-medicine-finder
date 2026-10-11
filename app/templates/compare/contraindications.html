@@ -17,8 +17,9 @@
 
   <!-- 결과 표시 -->
   {% if result %}
-    <div class="result">
-      <p><strong>결과:</strong> {{ result }}</p>
-    </div>
-  {% endif %}
+  <div class="result">
+    <p><strong>검사 결과:</strong> {{ result }}</p>
+    <p><strong>선택한 약:</strong> {{ items }}</p>
+  </div>
+{% endif %}
 </section>
