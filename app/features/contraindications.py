@@ -12,11 +12,17 @@ API_KEY = os.getenv("DUR_API_KEY")
 
 @router.get("", response_class=HTMLResponse)
 async def show_form(request: Request):
-    return templates.TemplateResponse("compare/contraindications.html", {
-        "request": request,
-        "result": None,
-        "items": []   # 빈 리스트라도 넘겨주기
-    })
+    return templates.TemplateResponse(
+        request=request,
+        name="compare/contraindications_page.html",
+        context={
+            "active": "compare",
+            "title": "병용금기 확인",
+            "description": "두 약물을 입력하고 병용금기 정보를 확인하세요.",
+            "items": [],
+            "result": None
+        }
+    )
 
 @router.post("", response_class=HTMLResponse)
 async def check_contraindications(
@@ -42,9 +48,14 @@ async def check_contraindications(
     except Exception:
         result = "API 연결 실패"
 
-    return templates.TemplateResponse("compare/contraindications.html", {
-        "request": request,
-        "items": items,
-        "result": result
-    })
-
+        return templates.TemplateResponse(
+        request=request,
+        name="compare/contraindications_page.html",
+        context={
+            "active": "compare",
+            "title": "병용금기 확인",
+            "description": "두 약물을 입력하고 병용금기 정보를 확인하세요.",
+            "items": items,
+            "result": result
+        }
+    )
