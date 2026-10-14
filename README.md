@@ -2,7 +2,7 @@
 
 FastAPI 한 앱이 Jinja2로 HTML을 렌더링하고 CSS도 제공합니다. 별도 프론트 서버나 프론트 빌드 과정이 없습니다.
 
-현재는 약 검색(`/`), 사진 분류(`/photo`), 약 비교(`/compare`) 화면과 메뉴 이동만 제공합니다. 입력과 버튼은 비활성화되어 있으며 DB, 공공 API, 모델, 비교 로직은 포함하지 않습니다.
+약 검색(`/`), 약 상세조회(`/drug/{품목기준코드}`), 사진 분류(`/photo`), 약 비교(`/compare`) 화면을 제공합니다. 약 검색은 e약은요 API로 이름·증상 검색과 상세조회, 비교할 약 선택까지 동작합니다. 약 비교 화면의 비교 로직은 담당자별로 진행 중입니다.
 
 ## 실행
 
@@ -35,6 +35,18 @@ py -m venv .venv
 
 `requirements.txt`는 기본 의존성 범위, `requirements.lock.txt`는 현재 실행 확인한 환경의 고정 버전 목록입니다. Python 3.14.7에서 화면 렌더링을 확인했습니다. 다른 Python 버전에서의 실행과 모델 라이브러리 호환성은 별도로 확인해야 합니다.
 
+## API 키 설정
+
+약 검색은 공공데이터포털의 **의약품개요정보(e약은요)** API를 사용합니다. 키 없이도 실행되며, 이때는 표본 자료 몇 건으로만 검색합니다. 실제 조회를 하려면 키를 발급해 저장소 루트의 `.env`에 넣습니다.
+
+```text
+MFDS_API_KEY=발급받은_일반_인증키
+```
+
+[공공데이터포털](https://www.data.go.kr)에서 "의약품개요정보(e약은요)"를 검색해 활용신청한 뒤 **일반 인증키(Encoding)** 를 사용합니다. 이미 URL 인코딩된 값이므로 그대로 붙여 넣습니다. 쉘 환경변수가 있으면 그 값이 `.env`보다 우선합니다.
+
+`.env`와 인증키는 저장소에 넣지 않습니다(`.gitignore`에 포함). 키를 바꾼 뒤에는 서버를 다시 시작합니다.
+
 ## 파일 구조
 
 ```text
@@ -46,16 +58,23 @@ skin-medicine-finder/
     ├── __init__.py
     ├── main.py
     ├── views.py
+    ├── config.py
+    ├── schemas.py
     ├── features/
     │   ├── __init__.py
     │   ├── search.py
+    │   ├── search_sample.py
     │   ├── photo.py
     │   ├── compare.py
     │   ├── contraindications.py
     │   └── duplicates.py
+    ├── services/
+    │   ├── __init__.py
+    │   └── selection.py
     ├── templates/
     │   ├── base.html
     │   ├── search.html
+    │   ├── drug_detail.html
     │   ├── photo.html
     │   ├── compare.html
     │   └── compare/
@@ -81,7 +100,7 @@ skin-medicine-finder/
 
 | 기능 | Python 파일 (`app/features/`) | 화면 (`app/templates/`) |
 |---|---|---|
-| 약 검색·상세조회 개발 시작점 | `search.py` | `search.html` |
+| 약 검색·상세조회 | `search.py`, `search_sample.py` | `search.html`, `drug_detail.html` |
 | 사진 분류 | `photo.py` | `photo.html` |
 | 비교 화면 조립·공유 선택 영역 | `compare.py` | `compare.html`, `compare/selection.html` |
 | 병용금기 | `contraindications.py` | `compare/contraindications.html` |
