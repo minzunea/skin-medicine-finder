@@ -1,5 +1,5 @@
 import os
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, unquote, urlencode
 
 import httpx
 from fastapi import APIRouter, Request
@@ -53,9 +53,11 @@ def api_key():
 
 def request_items(*params):
     """e약은요 목록을 조회해 (품목 목록, 총건수)를 반환합니다."""
-    # 발급받은 인증키는 이미 URL 인코딩된 값이므로 다시 인코딩하지 않도록 질의 문자열에 그대로 붙입니다.
+    # 인증키는 한 번 복호한 뒤 다시 인코딩합니다. 그래야 README가 안내하는 Decoding 키와
+    # 이미 인코딩된 Encoding 키가 모두 동작하고, 수집 스크립트와 같은 .env 값을 공유할 수 있습니다.
+    service_key = quote(unquote(api_key() or ""), safe="")
     query = "&".join(
-        (f"serviceKey={api_key()}", "type=json", f"numOfRows={MAX_RESULTS}", "pageNo=1") + params
+        (f"serviceKey={service_key}", "type=json", f"numOfRows={MAX_RESULTS}", "pageNo=1") + params
     )
     response = httpx.get(f"{API_URL}?{query}", timeout=TIMEOUT)
     response.raise_for_status()

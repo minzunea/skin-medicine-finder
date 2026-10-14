@@ -143,12 +143,15 @@ class ApiFailures(unittest.IsolatedAsyncioTestCase):
         self.assertIn("타이레놀정500밀리그람", body.text)
         self.assertEqual(get.call_count, 1)
 
-    async def test_api_key_is_not_re_encoded_in_query(self):
-        # 발급 키는 이미 URL 인코딩된 값이라 다시 인코딩하면 인증이 깨집니다.
-        with patch.object(search, "api_key", return_value="ab%2Bcd%3D"):
-            with patch.object(search.httpx, "get", return_value=api_response(json={"body": {}})) as get:
-                await self.client.get("/?q=타이레놀")
-        self.assertIn("serviceKey=ab%2Bcd%3D", str(get.call_args.args[0]))
+    async def test_both_key_forms_reach_the_api_encoded(self):
+        # README는 Decoding 키를 넣으라고 안내하고, 포털은 Encoding 키도 같이 제공합니다.
+        # 같은 .env 값을 수집 스크립트와 공유하므로 두 형태 모두 동작해야 합니다.
+        for form, key in (("Decoding", "ab+cd="), ("Encoding", "ab%2Bcd%3D")):
+            with self.subTest(form=form):
+                with patch.object(search, "api_key", return_value=key):
+                    with patch.object(search.httpx, "get", return_value=api_response(json={"body": {}})) as get:
+                        await self.client.get("/?q=타이레놀")
+                self.assertIn("serviceKey=ab%2Bcd%3D", str(get.call_args.args[0]))
 
 
 if __name__ == "__main__":
