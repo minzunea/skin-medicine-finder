@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+{% if sample_mode %}
+<p class="notice"><strong>표본 모드</strong> · 인증키(<code>MFDS_API_KEY</code>)가 없어 표본 자료를 보여줍니다. 실제 조회 결과가 아닙니다.</p>
+{% endif %}
+{% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+
+<p><a href="{{ back_url }}">← 검색으로 돌아가기</a></p>
+
+{% if drug %}
+<section class="panel" aria-labelledby="drug-heading">
+  <h2 id="drug-heading">{{ drug.name }}</h2>
+  <p class="description">{% if drug.company %}{{ drug.company }} · {% endif %}품목기준코드 {{ drug.item_seq }}</p>
+  {% if drug.selected %}
+  <p>이 약은 선택 목록에 있습니다. <a href="{{ drug.remove_url }}">선택 해제</a></p>
+  {% elif selected|length >= max_selected_items %}
+  <p>선택 상한 {{ max_selected_items }}개에 도달해 추가할 수 없습니다.</p>
+  {% else %}
+  <p><a href="{{ drug.select_url }}">비교 목록에 추가</a></p>
+  {% endif %}
+</section>
+
+{% for label, text in drug.sections %}
+<section class="panel" aria-labelledby="section-{{ loop.index }}">
+  <h2 id="section-{{ loop.index }}">{{ label }}</h2>
+  <p>{{ text }}</p>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

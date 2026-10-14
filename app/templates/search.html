@@ -1,13 +1,60 @@
 {% extends "base.html" %}
 {% block content %}
-<p class="notice">화면 준비 중 · 기능은 아직 연결되지 않았습니다.</p>
+{% if sample_mode %}
+<p class="notice"><strong>표본 모드</strong> · 인증키(<code>MFDS_API_KEY</code>)가 없어 표본 자료로만 검색합니다. 실제 조회 결과가 아닙니다.</p>
+{% endif %}
+{% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+
 <section class="panel" aria-labelledby="search-heading">
   <h2 id="search-heading">약 찾기</h2>
-  <label for="query">약 이름 또는 증상 키워드</label>
-  <div class="input-row">
-    <input id="query" type="search" placeholder="검색어를 입력하세요" disabled>
-    <button type="button" disabled>검색</button>
-  </div>
-  <div class="empty">검색 결과가 표시될 공간입니다.</div>
+  <form method="get" action="/">
+    {% for item_seq in selected %}<input type="hidden" name="item_seq" value="{{ item_seq }}">{% endfor %}
+    <label for="query">약 이름 또는 증상 키워드</label>
+    <div class="input-row">
+      <select name="by" aria-label="검색 기준">
+        <option value="name" {% if by == 'name' %}selected{% endif %}>약 이름</option>
+        <option value="symptom" {% if by == 'symptom' %}selected{% endif %}>증상·효능</option>
+      </select>
+      <input id="query" name="q" type="search" value="{{ query }}" placeholder="예: 타이레놀, 두통">
+      <button type="submit">검색</button>
+    </div>
+  </form>
+
+  {% if query and not error %}
+  <p role="status">검색 결과 {{ total }}건{% if total > matches|length %} · 처음 {{ matches|length }}건만 표시합니다. 검색어를 더 구체적으로 입력해 주세요.{% endif %}</p>
+  {% if matches %}
+  <ul>
+    {% for drug in matches %}
+    <li>
+      <a href="{{ drug.detail_url }}">{{ drug.name }}</a>
+      {% if drug.company %}<small>{{ drug.company }}</small>{% endif %}
+      {% if drug.selected %}
+      <span>선택됨</span>
+      {% elif selected|length >= max_selected_items %}
+      <span>선택 상한 {{ max_selected_items }}개 도달</span>
+      {% else %}
+      <a href="{{ drug.select_url }}">선택</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty">검색 결과가 없습니다. 다른 검색어나 기준을 사용해 보세요.</div>
+  {% endif %}
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="selection-heading">
+  <h2 id="selection-heading">선택한 약 ({{ selected|length }}/{{ max_selected_items }})</h2>
+  {% if selected_drugs %}
+  <ul>
+    {% for drug in selected_drugs %}
+    <li>{{ drug.name }} <a href="{{ drug.remove_url }}">제거</a></li>
+    {% endfor %}
+  </ul>
+  <p><a href="{{ compare_url }}">선택한 약 비교하기</a></p>
+  {% else %}
+  <div class="empty">검색 결과에서 비교할 약을 선택하세요.</div>
+  {% endif %}
 </section>
 {% endblock %}
