@@ -99,6 +99,14 @@ class SearchRequests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("선택 해제", body)
         self.assertNotIn("비교 목록에 추가", body)
 
+    async def test_detail_page_top_nav_keeps_selection(self):
+        # 상세 화면 본문의 "검색으로 돌아가기"뿐 아니라 상단 nav의 "약 검색" 메뉴도
+        # 선택한 item_seq 목록을 유지해야 합니다.
+        body = await self.get(f"/drug/{PANKOL}?item_seq={TYLENOL}&item_seq={PANKOL}")
+        nav_section = body.split('aria-label="주요 메뉴"')[1].split("</nav>")[0]
+        self.assertIn(f"item_seq={TYLENOL}", nav_section)
+        self.assertIn(f"item_seq={PANKOL}", nav_section)
+
 
 class ApiFailures(unittest.IsolatedAsyncioTestCase):
     """인증키가 있을 때의 실패 경로. 실패를 빈 결과로 보여주지 않아야 합니다."""
