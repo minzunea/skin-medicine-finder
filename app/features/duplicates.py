@@ -1,10 +1,9 @@
-import sqlite3
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from app.views import templates
 from app.schemas import MIN_COMPARE_ITEMS, MAX_SELECTED_ITEMS
 from app.services.duplicates import compare_ingredients
-from app.services.ingredient_data import load_drugs
+from app.services.ingredient_data import fetch_selected_drugs
 from app.services.selection import selected_items, selection_url
 
 router = APIRouter(prefix="/compare/duplicates")
@@ -19,14 +18,15 @@ def page(request: Request):
                "drugs": {}, "metadata": None}
     status = 200
     try:
-        drugs, metadata = load_drugs()
+        # 비정상적으로 긴 목록도 외부 API 호출은 공통 선택 상한까지만 한다.
+        drugs, metadata = fetch_selected_drugs(selected[:MAX_SELECTED_ITEMS])
         context.update(drugs=drugs, metadata=metadata)
         if "check" in request.query_params:
             context["result"] = compare_ingredients(selected, drugs)
     except ValueError as error:
         context["error"] = str(error)
         status = 400
-    except (sqlite3.Error, OSError):
-        context["error"] = "성분 자료를 불러오지 못했습니다. DB 설정과 자료를 확인해 주세요."
+    except OSError:
+        context["error"] = "성분 자료 설정을 불러오지 못했습니다. 서버 설정을 확인해 주세요."
         status = 503
     return templates.TemplateResponse(request=request, name="duplicates.html", context=context, status_code=status)

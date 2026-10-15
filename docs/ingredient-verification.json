@@ -1,5 +1,5 @@
 {
-  "method": "공개 상세 HTML의 기본정보·유효성분 표와 로컬 DB/API 원본 대조. 원료코드는 표 행에 포함된 페이지 데이터에서 확인.",
+  "method": "공개 상세 HTML의 기본정보·유효성분 표와 저장한 API 원본 대조. 원료코드는 표 행에 포함된 페이지 데이터에서 확인.",
   "scope": "현재 로컬 표본 10품목; 전체 자료 검증·의학적 안전성 검증 아님",
   "verified_scope": "품목코드·제품명·일반의약품 여부·유효성분명·원료코드·원료 행 단위. 함량은 별도 상태로 기록.",
   "summary": {
@@ -16,7 +16,7 @@
       "item_seq": "202005623",
       "name": "어린이타이레놀산160밀리그램(아세트아미노펜)",
       "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202005623",
-      "checked_at": "2026-10-07T03:37:56.963108+00:00",
+      "checked_at": "2026-10-15T23:08:24.196594+00:00",
       "status": "verified",
       "retrieval": "saved-html",
       "page_retrieved_at": "2026-10-07T03:36:39.453344+00:00",
@@ -25,7 +25,7 @@
         "item_seq": true,
         "product_name": true,
         "otc": true,
-        "db_codes_and_names": true,
+        "api_codes_and_names": true,
         "page_embedded_codes_match_visible_names": true,
         "api_ingredient_and_unit_rows": true
       },
@@ -48,14 +48,13 @@
           "embedded_name_matches_visible": true
         }
       ],
-      "db_ingredient_count": 1,
       "api_row_count": 1
     },
     {
       "item_seq": "202106092",
       "name": "타이레놀정500밀리그람(아세트아미노펜)",
       "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202106092",
-      "checked_at": "2026-10-07T03:37:56.969296+00:00",
+      "checked_at": "2026-10-15T23:08:24.203294+00:00",
       "status": "verified",
       "retrieval": "saved-html",
       "page_retrieved_at": "2026-10-07T03:36:43.532530+00:00",
@@ -64,7 +63,7 @@
         "item_seq": true,
         "product_name": true,
         "otc": true,
-        "db_codes_and_names": true,
+        "api_codes_and_names": true,
         "page_embedded_codes_match_visible_names": true,
         "api_ingredient_and_unit_rows": true
       },
@@ -87,14 +86,13 @@
           "embedded_name_matches_visible": true
         }
       ],
-      "db_ingredient_count": 1,
       "api_row_count": 1
     },
     {
       "item_seq": "202106954",
       "name": "타이레놀콜드-에스정",
       "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202106954",
-      "checked_at": "2026-10-07T03:37:56.974440+00:00",
+      "checked_at": "2026-10-15T23:08:24.209138+00:00",
       "status": "verified",
       "retrieval": "saved-html",
       "page_retrieved_at": "2026-10-07T03:36:51.062421+00:00",
@@ -103,7 +101,7 @@
         "item_seq": true,
         "product_name": true,
         "otc": true,
-        "db_codes_and_names": true,
+        "api_codes_and_names": true,
         "page_embedded_codes_match_visible_names": true,
         "api_ingredient_and_unit_rows": true
       },
@@ -165,14 +163,13 @@
           "embedded_name_matches_visible": true
         }
       ],
-      "db_ingredient_count": 4,
       "api_row_count": 4
     },
     {
       "item_seq": "202200407",
       "name": "타이레놀8시간이알서방정(아세트아미노펜)",
       "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202200407",
-      "checked_at": "2026-10-07T03:37:56.979827+00:00",
+      "checked_at": "2026-10-15T23:08:24.215621+00:00",
       "status": "verified",
       "retrieval": "saved-html",
       "page_retrieved_at": "2026-10-07T03:36:58.699979+00:00",
@@ -181,7 +178,7 @@
         "item_seq": true,
         "product_name": true,
         "otc": true,
-        "db_codes_and_names": true,
+        "api_codes_and_names": true,
         "page_embedded_codes_match_visible_names": true,
         "api_ingredient_and_unit_rows": true
       },
@@ -217,14 +214,13 @@
           "embedded_name_matches_visible": true
         }
       ],
-      "db_ingredient_count": 1,
       "api_row_count": 2
     },
     {
       "item_seq": "202200525",
       "name": "어린이타이레놀현탁액(아세트아미노펜)",
       "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202200525",
-      "checked_at": "2026-10-07T03:37:56.985394+00:00",
+      "checked_at": "2026-10-15T23:08:24.221141+00:00",
       "status": "verified",
       "retrieval": "saved-html",
       "page_retrieved_at": "2026-10-07T03:37:03.260017+00:00",
@@ -233,7 +229,7 @@
         "item_seq": true,
         "product_name": true,
         "otc": true,
-        "db_codes_and_names": true,
+        "api_codes_and_names": true,
         "page_embedded_codes_match_visible_names": true,
         "api_ingredient_and_unit_rows": true
       },
@@ -256,14 +252,13 @@
           "embedded_name_matches_visible": true
         }
       ],
-      "db_ingredient_count": 1,
       "api_row_count": 1
     },
     {
       "item_seq": "202200658",
       "name": "우먼스타이레놀정",
       "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202200658",
-      "checked_at": "2026-10-07T03:37:56.989808+00:00",
+      "checked_at": "2026-10-15T23:08:24.225841+00:00",
       "status": "verified",
       "retrieval": "saved-html",
       "page_retrieved_at": "2026-10-07T03:37:08.810555+00:00",
@@ -272,7 +267,7 @@
         "item_seq": true,
         "product_name": true,
         "otc": true,
-        "db_codes_and_names": true,
+        "api_codes_and_names": true,
         "page_embedded_codes_match_visible_names": true,
         "api_ingredient_and_unit_rows": true
       },
@@ -308,14 +303,13 @@
           "embedded_name_matches_visible": true
         }
       ],
-      "db_ingredient_count": 2,
       "api_row_count": 2
     },
     {
       "item_seq": "202201300",
       "name": "타이레놀산500밀리그램(아세트아미노펜)",
       "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=202201300",
-      "checked_at": "2026-10-07T03:37:56.994271+00:00",
+      "checked_at": "2026-10-15T23:08:24.230976+00:00",
       "status": "verified",
       "retrieval": "saved-html",
       "page_retrieved_at": "2026-10-07T03:37:12.516084+00:00",
@@ -324,7 +318,7 @@
         "item_seq": true,
         "product_name": true,
         "otc": true,
-        "db_codes_and_names": true,
+        "api_codes_and_names": true,
         "page_embedded_codes_match_visible_names": true,
         "api_ingredient_and_unit_rows": true
       },
@@ -347,14 +341,13 @@
           "embedded_name_matches_visible": true
         }
       ],
-      "db_ingredient_count": 1,
       "api_row_count": 1
     },
     {
       "item_seq": "196800036",
       "name": "판콜에이내복액",
       "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=196800036",
-      "checked_at": "2026-10-07T03:37:56.998116+00:00",
+      "checked_at": "2026-10-15T23:08:24.235468+00:00",
       "status": "verified",
       "retrieval": "saved-html",
       "page_retrieved_at": "2026-10-07T03:37:22.487937+00:00",
@@ -363,7 +356,7 @@
         "item_seq": true,
         "product_name": true,
         "otc": true,
-        "db_codes_and_names": true,
+        "api_codes_and_names": true,
         "page_embedded_codes_match_visible_names": true,
         "api_ingredient_and_unit_rows": true
       },
@@ -451,14 +444,13 @@
           "embedded_name_matches_visible": true
         }
       ],
-      "db_ingredient_count": 6,
       "api_row_count": 6
     },
     {
       "item_seq": "198900672",
       "name": "판콜에스내복액",
       "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=198900672",
-      "checked_at": "2026-10-07T03:37:57.010235+00:00",
+      "checked_at": "2026-10-15T23:08:24.251348+00:00",
       "status": "verified",
       "retrieval": "saved-html",
       "page_retrieved_at": "2026-10-07T03:37:27.950733+00:00",
@@ -467,7 +459,7 @@
         "item_seq": true,
         "product_name": true,
         "otc": true,
-        "db_codes_and_names": true,
+        "api_codes_and_names": true,
         "page_embedded_codes_match_visible_names": true,
         "api_ingredient_and_unit_rows": true
       },
@@ -607,14 +599,13 @@
           "embedded_name_matches_visible": true
         }
       ],
-      "db_ingredient_count": 5,
       "api_row_count": 10
     },
     {
       "item_seq": "201802134",
       "name": "판콜아이콜드시럽",
       "source_url": "https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=201802134",
-      "checked_at": "2026-10-07T03:37:57.015724+00:00",
+      "checked_at": "2026-10-15T23:08:24.257619+00:00",
       "status": "verified",
       "retrieval": "saved-html",
       "page_retrieved_at": "2026-10-07T03:37:32.874925+00:00",
@@ -623,7 +614,7 @@
         "item_seq": true,
         "product_name": true,
         "otc": true,
-        "db_codes_and_names": true,
+        "api_codes_and_names": true,
         "page_embedded_codes_match_visible_names": true,
         "api_ingredient_and_unit_rows": true
       },
@@ -685,7 +676,6 @@
           "embedded_name_matches_visible": true
         }
       ],
-      "db_ingredient_count": 4,
       "api_row_count": 4
     }
   ]

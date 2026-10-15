@@ -1,10 +1,16 @@
 {% extends "base.html" %}
 {% block content %}
 {% if metadata %}
-<p class="notice">{% if metadata.sample %}<strong>샘플 모드</strong> · 가상 약과 성분으로 기능을 확인합니다. 실제 약 비교에 사용할 수 없습니다.{% else %}출처: {{ metadata.source }} · 기준일: {{ metadata.as_of }}{% endif %}</p>
+<p class="notice">{% if metadata.sample %}<strong>샘플 모드</strong> · 고정 표본으로 기능을 확인합니다. 실제 조회 결과가 아닙니다.{% else %}출처: {{ metadata.source }} · 기준일: {{ metadata.as_of }}{% endif %}</p>
 {% endif %}
 {% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
-{% if metadata %}
+{% if metadata and metadata.issues %}
+<section class="panel" aria-labelledby="source-status-heading">
+  <h2 id="source-status-heading">자료 확인 상태</h2>
+  <ul>{% for issue in metadata.issues %}<li><strong>{{ issue.item_seq }}</strong> · {{ issue.message }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if metadata and drugs %}
 <section class="panel" aria-labelledby="choose-heading">
   <h2 id="choose-heading">비교할 약 선택</h2>
   <p id="selection-help" class="muted">서로 다른 약을 {{ min_compare_items }}~{{ max_selected_items }}개 선택해 주세요.</p>
@@ -19,6 +25,8 @@
     <button class="action" type="submit" name="check" value="1">중복 확인</button>
   </form>
 </section>
+{% elif metadata and not metadata.sample %}
+<div class="empty">검색에서 비교할 약을 먼저 선택해 주세요.</div>
 {% endif %}
 {% if result is not none %}
 <section class="panel" aria-labelledby="result-heading" aria-live="polite">

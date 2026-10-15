@@ -1,4 +1,4 @@
-"""로컬 표본 DB·API 원본을 의약품안전나라 공개 상세 페이지와 대조한다."""
+"""저장한 API 원본을 의약품안전나라 공개 상세 페이지와 대조한다."""
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
@@ -8,7 +8,6 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
-import sqlite3
 from urllib.request import urlopen
 
 
@@ -84,7 +83,7 @@ def parse_page(html):
     return basic, ingredients
 
 
-def verify_one(drug, conn, raw_dir, from_saved_html=False):
+def verify_one(drug, raw_dir, from_saved_html=False):
     seq = drug['item_seq']
     source = 'https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=' + seq
     record = {'item_seq': seq, 'name': drug['name'], 'source_url': source,
@@ -103,7 +102,6 @@ def verify_one(drug, conn, raw_dir, from_saved_html=False):
         record['page_retrieved_at'] = datetime.fromtimestamp(raw_path.stat().st_mtime, timezone.utc).isoformat()
         record['html_sha256'] = hashlib.sha256(html.encode()).hexdigest()
         basic, ingredients = parse_page(html)
-        db_rows = conn.execute('SELECT ingredient_code, ingredient_name FROM active_ingredients WHERE item_seq = ? ORDER BY ingredient_code', (seq,)).fetchall()
         manifest_path = Path(drug['ingredient_manifest'])
         manifest = json.loads(manifest_path.read_text())
         api_rows = []
@@ -119,7 +117,7 @@ def verify_one(drug, conn, raw_dir, from_saved_html=False):
             'item_seq': basic.get('품목기준코드') == seq,
             'product_name': normalized(basic.get('제품명')) == normalized(drug['name']),
             'otc': basic.get('전문/일반') == '일반의약품',
-            'db_codes_and_names': page_codes == {(code, normalized(name)) for code, name in db_rows},
+            'api_codes_and_names': page_codes == {(row.get('MTRAL_CODE'), normalized(row.get('MTRAL_NM'))) for row in api_rows},
             'page_embedded_codes_match_visible_names': all(i['code'] and i['embedded_name_matches_visible'] for i in ingredients),
             'api_ingredient_and_unit_rows': api_identity == page_identity,
         }
@@ -127,24 +125,23 @@ def verify_one(drug, conn, raw_dir, from_saved_html=False):
                       quantity_status='verified' if api_values == page_values else 'unverified',
                       quantity_note='' if api_values == page_values else 'API QNT 누락 또는 공개 페이지 분량 행과의 표현 차이. 함량 판정에 사용하지 않음.',
                       api_quantity_rows=[{'code': i.get('MTRAL_CODE'), 'name': i.get('MTRAL_NM'), 'quantity': i.get('QNT'), 'unit': i.get('INGD_UNIT_CD')} for i in api_rows],
-                      page_ingredients=ingredients, db_ingredient_count=len(db_rows), api_row_count=len(api_rows))
+                      page_ingredients=ingredients, api_row_count=len(api_rows))
     except Exception as error:
         # 키 없는 공개 URL만 사용하며 응답 실패는 미검증으로 남긴다.
         record['error_type'] = type(error).__name__
     return record
 
 
-def verify(db_path, api_verification, raw_dir, output, from_saved_html=False):
+def verify(api_verification, raw_dir, output, from_saved_html=False):
     drugs = json.loads(Path(api_verification).read_text())
     raw_dir = Path(raw_dir)
     raw_dir.mkdir(parents=True, exist_ok=True)
     records = []
-    with sqlite3.connect(Path(db_path).resolve().as_uri() + '?mode=ro', uri=True) as conn:
-        for drug in drugs:
-            record = verify_one(drug, conn, raw_dir, from_saved_html)
-            records.append(record)
-            print(drug['item_seq'], record['status'], flush=True)
-    report = {'method': '공개 상세 HTML의 기본정보·유효성분 표와 로컬 DB/API 원본 대조. 원료코드는 표 행에 포함된 페이지 데이터에서 확인.',
+    for drug in drugs:
+        record = verify_one(drug, raw_dir, from_saved_html)
+        records.append(record)
+        print(drug['item_seq'], record['status'], flush=True)
+    report = {'method': '공개 상세 HTML의 기본정보·유효성분 표와 저장한 API 원본 대조. 원료코드는 표 행에 포함된 페이지 데이터에서 확인.',
               'scope': '현재 로컬 표본 10품목; 전체 자료 검증·의학적 안전성 검증 아님',
               'verified_scope': '품목코드·제품명·일반의약품 여부·유효성분명·원료코드·원료 행 단위. 함량은 별도 상태로 기록.',
               'summary': {'composition': dict(Counter(record['status'] for record in records)),
@@ -157,12 +154,11 @@ def verify(db_path, api_verification, raw_dir, output, from_saved_html=False):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--db', default='data/ingredients.db')
     parser.add_argument('--api-verification', default='data/raw/subset08/normalized/verification.json')
     parser.add_argument('--raw-dir', default='data/raw/nedrug')
     parser.add_argument('--output', default='docs/ingredient-verification.json')
     parser.add_argument('--from-saved-html', action='store_true', help='앞서 저장한 공개 페이지 HTML을 재분석; 신규 조회 아님')
     args = parser.parse_args()
-    report = verify(args.db, args.api_verification, args.raw_dir, args.output, args.from_saved_html)
+    report = verify(args.api_verification, args.raw_dir, args.output, args.from_saved_html)
     print(json.dumps(report['summary'], ensure_ascii=False))
     raise SystemExit(0 if all(r['status'] == 'verified' for r in report['records']) else 1)
