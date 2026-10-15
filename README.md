@@ -1,11 +1,11 @@
 # 피부약 찾으세요 · 웹 틀
 
-팀 기능 연결의 기준과 병목 공유 방법은 [docs/integration.md](docs/integration.md)를 먼저 확인하세요. 이 브랜치의 규칙은 리뷰용 제안이며, 확정 기준은 리뷰·병합 후 `main`입니다. 진행·지원 요청은 Basecamp에 관련 이슈·PR 링크로 남깁니다.
+팀 기능 연결의 기준과 병목 공유 방법은 [docs/integration.md](docs/integration.md)를 먼저 확인하세요. 확정 기준은 `main`의 문서와 구현이며, 진행·지원 요청은 Basecamp에 관련 이슈·PR 링크로 남깁니다.
 
 
 FastAPI 한 앱이 Jinja2로 HTML을 렌더링하고 CSS도 제공합니다. 별도 프론트 서버나 프론트 빌드 과정이 없습니다.
 
-약 검색(`/`), 사진 분류(`/photo`), 약 비교(`/compare`)의 공통 화면과 동일성분 비교(`/compare/duplicates`)를 제공합니다. 동일성분 비교는 선택된 2~5개 품목의 허가 상세·주성분만 공식 API에서 실시간 조회하며 전체 품목 DB나 캐시 DB를 사용하지 않습니다. API 키가 없으면 PR #5의 검색 표본과 품목코드를 맞춘 고정 샘플로 실행합니다. e약은요 검색·상세조회는 PR #5에서 통합할 예정이며 병용금기는 아직 공통 선택 목록에 연결되지 않았습니다.
+약 검색(`/`), 약 상세조회(`/drug/{품목기준코드}`), 사진 분류(`/photo`), 약 비교(`/compare`), 동일성분 비교(`/compare/duplicates`)를 제공합니다. 검색·상세조회는 e약은요 API를, 동일성분 비교는 선택된 2~5개 품목의 허가 상세·주성분 API를 실시간 조회합니다. 전체 품목 DB나 캐시 DB는 사용하지 않으며 API 키가 없으면 두 기능이 같은 품목코드의 고정 샘플로 실행됩니다. 병용금기는 아직 공통 선택 목록에 연결되지 않았습니다.
 
 ## 실행
 
@@ -48,7 +48,7 @@ py -m venv .venv
 | 선택 품목의 실제 검색·상세·동일성분 조회 | 필요 |
 | 공공 API 원본 수집·검증 | 필요 |
 
-API 수집을 할 사람은 의약품 제품 허가정보 활용신청으로 발급받은 본인 키를 설정합니다. 팀원 모두가 화면을 보기 위해 키를 발급받을 필요는 없습니다. 키 값을 공유하는 대신 이 설정 방법을 공유합니다.
+실제 검색·상세·동일성분 조회가 필요한 사람은 공공데이터포털에서 **의약품개요정보(e약은요)**와 **의약품 제품 허가정보**를 활용신청하고 발급받은 본인 키를 설정합니다. 팀원 모두가 화면을 보기 위해 키를 발급받을 필요는 없습니다. 키 값을 공유하는 대신 이 설정 방법을 공유합니다.
 
 1. 저장소 루트에 `.env`가 **없을 때만** `.env.example`을 복사합니다. 기존 `.env`는 덮어쓰지 않습니다.
 
@@ -63,7 +63,7 @@ API 수집을 할 사람은 의약품 제품 허가정보 활용신청으로 발
    if (!(Test-Path .env)) { Copy-Item .env.example .env }
    ```
 
-2. 편집기로 `.env`의 `MFDS_API_KEY`에 발급받은 일반 인증키(Decoding)를 넣습니다. 다음은 실제 값이 아닌 자리표시자입니다. 주성분 endpoint는 08 주소를 유지합니다.
+2. 편집기로 `.env`의 `MFDS_API_KEY`에 발급받은 일반 인증키(Decoding)를 넣습니다. Encoding 키를 넣어도 앱에서 처리합니다. 다음은 실제 값이 아닌 자리표시자이며 주성분 endpoint는 08 주소를 유지합니다.
 
    ```dotenv
    MFDS_API_KEY=발급받은_인증키
@@ -90,16 +90,23 @@ skin-medicine-finder/
     ├── __init__.py
     ├── main.py
     ├── views.py
+    ├── config.py
+    ├── schemas.py
     ├── features/
     │   ├── __init__.py
     │   ├── search.py
+    │   ├── search_sample.py
     │   ├── photo.py
     │   ├── compare.py
     │   ├── contraindications.py
     │   └── duplicates.py
+    ├── services/
+    │   ├── __init__.py
+    │   └── selection.py
     ├── templates/
     │   ├── base.html
     │   ├── search.html
+    │   ├── drug_detail.html
     │   ├── photo.html
     │   ├── compare.html
     │   └── compare/
@@ -125,13 +132,13 @@ skin-medicine-finder/
 
 | 기능 | Python 파일 (`app/features/`) | 화면 (`app/templates/`) |
 |---|---|---|
-| 약 검색·상세조회 개발 시작점 | `search.py` | `search.html` |
+| 약 검색·상세조회 | `search.py`, `search_sample.py` | `search.html`, `drug_detail.html` |
 | 사진 분류 | `photo.py` | `photo.html` |
 | 비교 화면 조립·공유 선택 영역 | `compare.py` | `compare.html`, `compare/selection.html` |
 | 병용금기 | `contraindications.py` | `compare/contraindications.html` |
 | 동일성분 중복 | `duplicates.py` | `compare/duplicates.html` |
 
-담당자는 자기 Python 파일에 요청 처리와 로직을, 대응하는 템플릿에 화면을 추가합니다. 새 요청 경로도 자기 파일의 `router`에 등록하면 되므로 `main.py`를 수정할 필요가 없습니다. 약 상세조회 화면과 경로는 아직 없습니다. 검색 담당자가 해당 파일에서 추가하면 됩니다.
+담당자는 자기 Python 파일에 요청 처리와 로직을, 대응하는 템플릿에 화면을 추가합니다. 새 요청 경로도 자기 파일의 `router`에 등록하면 되므로 `main.py`를 수정할 필요가 없습니다. 검색과 상세조회는 각각 `/`와 `/drug/{item_seq}`에서 처리합니다.
 
 비교 화면은 선택 영역과 두 기능 템플릿을 include로 조립합니다. 병용금기와 동일성분은 별도 블록으로 구현합니다. 다른 기능의 블록도 필요하면 수정할 수 있으며 진행 중인 작업과 겹치면 먼저 범위를 알립니다. `/compare/contraindications`는 개발용 HTML 조각입니다. `/compare/duplicates`는 약 선택 폼과 결과를 포함한 독립 화면입니다. 비교 화면의 동일성분 블록에서 이 화면으로 이동할 수 있습니다.
 
@@ -183,11 +190,11 @@ npm run test:e2e
 
 러너가 FastAPI를 빈 포트에서 시작하고 Chromium으로 메뉴 이동을 확인한 뒤 서버를 종료합니다. 첫 실행에서는 브라우저를 다운로드합니다. 테스트는 `tests/navigation.e2e.ts`, 설정은 `e2e.config.ts`, 결과와 trace는 `.e2e/`에 있습니다. 기본 E2E는 `MFDS_API_KEY`를 비워 고정 샘플을 사용합니다. Python 경로는 기본 `.venv/bin/python`이며 Windows/다른 환경에서는 `E2E_PYTHON` 환경변수로 변경합니다. npm 스크립트의 환경변수 표기는 Bash/WSL 기준입니다.
 
-현재 테스트는 메뉴 이동, 복합제 중복 결과, 중복 없음, 성분 미확인, 선택 개수 오류와 알 수 없는 품목을 검사합니다. 모델/API 키 없이 실행하며 자연어 `agent.act`는 아직 연결하지 않았습니다. 검색·선택·비교 통합 E2E는 PR #5를 병합한 뒤 같은 표본 품목코드로 확인합니다. npm 의존성은 테스트용이며 웹서비스 실행에는 필요하지 않습니다.
+현재 테스트는 메뉴 이동, 검색→선택→동일성분 비교와 선택 수정, 복합제 중복 결과, 중복 없음, 성분 미확인, 선택 개수 오류와 알 수 없는 품목을 검사합니다. 모델/API 키 없이 실행하며 자연어 `agent.act`는 아직 연결하지 않았습니다. npm 의존성은 테스트용이며 웹서비스 실행에는 필요하지 않습니다.
 
 ## 동일성분 중복 확인
 
-`/compare`의 **동일성분 비교 열기**를 누르고 약 2~5개를 선택합니다. API 키가 없으면 PR #5의 검색 표본과 같은 타이레놀·판콜에이·후시딘·어린이타이레놀 품목코드로 화면과 로직을 확인합니다. 표본은 실제 서비스 조회를 대신하지 않습니다.
+검색 결과에서 약 2~5개를 선택한 뒤 `/compare`의 **동일성분 비교 열기**를 누릅니다. API 키가 없으면 검색과 동일성분 기능이 함께 사용하는 타이레놀·판콜에이·후시딘·어린이타이레놀 품목코드로 화면과 로직을 확인합니다. 표본은 실제 서비스 조회를 대신하지 않습니다.
 
 - 비교 로직: `app/services/duplicates.py`
 - 실시간 자료 조회·검증: `app/services/ingredient_data.py`
@@ -243,4 +250,4 @@ npm run test:e2e
 .venv/bin/python scripts/verify_nedrug.py --from-saved-html
 ```
 
-검증 스크립트는 저장한 API 원본과 공개 상세 HTML을 다시 대조합니다. 최신 단위·E2E 테스트 수와 결과는 PR #2의 검증 기록을 기준으로 확인합니다.
+검증 스크립트는 저장한 API 원본과 공개 상세 HTML을 다시 대조합니다. 현재 통합 기준으로 Python 단위 테스트 43개와 Chromium E2E 5개가 통과합니다.
