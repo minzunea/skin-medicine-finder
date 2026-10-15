@@ -24,6 +24,11 @@ MAX_RESULTS = 30
 # 검색 기준 → e약은요 질의 파라미터
 SEARCH_FIELDS = {"name": "itemName", "symptom": "efcyQesitm"}
 
+# 공공데이터포털 공통 결과코드. 00은 정상, 03은 "조건에 맞는 데이터 없음"으로
+# 둘 다 API 실패가 아님. 그 외 코드는 실패로 취급
+RESULT_CODE_OK = "00"
+RESULT_CODE_NO_DATA = "03"
+
 # 상세 화면 표시 필드와 라벨
 DETAIL_FIELDS = [
     ("efcyQesitm", "효능"),
@@ -62,12 +67,37 @@ def request_items(*params):
     response = httpx.get(f"{API_URL}?{query}", timeout=TIMEOUT)
     response.raise_for_status()
     # 인증 실패·한도 초과는 XML로 와서 .json()이 ValueError를 냄
-    body = response.json().get("body") or {}
-    items = body.get("items") or []
+    data = response.json()
+    header = data.get("header") if isinstance(data, dict) else None
+    result_code = header.get("resultCode") if isinstance(header, dict) else None
+
+    # NODATA_ERROR(03)는 "조건에 맞는 데이터 없음"이라는 정상 응답, 실패 아님
+    if result_code == RESULT_CODE_NO_DATA:
+        return [], 0
+    # 그 외 resultCode가 00이 아니면 HTTP 200으로 온 오류 응답임
+    # (과거엔 이 경우를 items 없음과 구분 못해 "검색 결과 0건"으로 보였음)
+    if result_code != RESULT_CODE_OK:
+        raise ValueError(f"e약은요 API가 오류를 반환했습니다 (resultCode={result_code})")
+
+    # resultCode가 00이면 body가 반드시 있어야 함. 없으면 구조 이상
+    body = data.get("body")
+    if not isinstance(body, dict):
+        raise ValueError("e약은요 API 응답 구조가 예상과 다릅니다 (body)")
+
+    items = body.get("items")
+    if items is None:
+        items = []
+    # 목록이 아니거나 itemSeq 없는 항목이 섞이면 여기서 바로 실패시킴
+    # (과거엔 아래 for문에서 바로 500이 났음)
+    if not isinstance(items, list) or not all(
+        isinstance(item, dict) and "itemSeq" in item for item in items
+    ):
+        raise ValueError("e약은요 API 응답 구조가 예상과 다릅니다 (items)")
+
     # 이름 캐시 갱신
     for item in items:
-        _names[item["itemSeq"]] = item["itemName"]
-    return items, body.get("totalCount") or 0
+        _names[item["itemSeq"]] = item.get("itemName", "")
+    return items, (body.get("totalCount") or 0)
 
 
 def sample_search(field, term):
@@ -148,6 +178,7 @@ def page(request: Request):
         "max_selected_items": MAX_SELECTED_ITEMS,
         "selected": selected,
         "selected_drugs": named_items(selected, q=query, by=by),
+        "nav_search_url": page_url("/", selected, q=query, by=by),
         "compare_url": page_url("/compare", selected),
         "matches": [],
         "total": 0,
@@ -204,6 +235,7 @@ def detail(request: Request, item_seq: str):
         "max_selected_items": MAX_SELECTED_ITEMS,
         "selected": selected,
         "back_url": page_url("/", selected, q=query, by=by),
+        "nav_search_url": page_url("/", selected, q=query, by=by),
         "compare_url": page_url("/compare", selected),
         "drug": None,
         "error": None,

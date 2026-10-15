@@ -110,6 +110,14 @@ class SearchRequests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("선택 해제", body)
         self.assertNotIn("비교 목록에 추가", body)
 
+    async def test_detail_page_top_nav_keeps_selection(self):
+        # 상세 화면 본문의 "검색으로 돌아가기"뿐 아니라 상단 nav의 "약 검색" 메뉴도
+        # 선택한 item_seq 목록을 유지해야 합니다.
+        body = await self.get(f"/drug/{PANKOL}?item_seq={TYLENOL}&item_seq={PANKOL}")
+        nav_section = body.split('aria-label="주요 메뉴"')[1].split("</nav>")[0]
+        self.assertIn(f"item_seq={TYLENOL}", nav_section)
+        self.assertIn(f"item_seq={PANKOL}", nav_section)
+
 
 class ApiFailures(unittest.IsolatedAsyncioTestCase):
     """키가 있을 때의 실패 경로 (빈 결과로 보이면 안 됨)."""
@@ -149,7 +157,7 @@ class ApiFailures(unittest.IsolatedAsyncioTestCase):
 
     # 성공 응답의 이름 캐시 (추가 호출 1회 이내)
     async def test_successful_response_caches_names_for_selection(self):
-        payload = {"body": {"totalCount": 1, "items": [
+        payload = {"header": {"resultCode": "00"}, "body": {"totalCount": 1, "items": [
             {"itemSeq": TYLENOL, "itemName": "타이레놀정500밀리그람(아세트아미노펜)", "entpName": "켄뷰코리아판매유한회사"},
         ]}}
         with patch.object(search.httpx, "get", return_value=api_response(json=payload)) as get:
@@ -158,6 +166,38 @@ class ApiFailures(unittest.IsolatedAsyncioTestCase):
             await self.client.get(f"/?item_seq={TYLENOL}")
         self.assertIn("타이레놀정500밀리그람", body.text)
         self.assertEqual(get.call_count, 1)
+
+    async def test_nodata_result_code_is_an_empty_result_not_an_error(self):
+        # resultCode 03(NODATA_ERROR)은 "조건에 맞는 데이터 없음"이라는 정상 응답입니다.
+        payload = {"header": {"resultCode": "03", "resultMsg": "NODATA_ERROR"}}
+        with patch.object(search.httpx, "get", return_value=api_response(json=payload)):
+            response = await self.client.get("/?q=존재하지않는성분명")
+        self.assertIn("검색 결과가 없습니다", response.text)
+        self.assertNotIn("불러오지 못했습니다", response.text)
+
+    async def test_json_error_result_code_is_reported_not_shown_as_empty(self):
+        # HTTP 200 + JSON이지만 resultCode가 00/03이 아닌 실패 응답.
+        # 과거엔 items가 없다는 이유만으로 "검색 결과 0건"으로 표시됐습니다.
+        payload = {"header": {"resultCode": "22", "resultMsg": "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR"}}
+        with patch.object(search.httpx, "get", return_value=api_response(json=payload)):
+            response = await self.client.get("/?q=타이레놀")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("불러오지 못했습니다", response.text)
+        self.assertNotIn("검색 결과가 없습니다", response.text)
+
+    async def test_malformed_body_structure_is_reported_not_a_500(self):
+        # body.items가 목록이 아니거나 항목에 itemSeq가 없는 경우.
+        # 과거엔 아래에서 바로 KeyError/TypeError로 500이 났습니다.
+        for payload in (
+            {"header": {"resultCode": "00"}, "body": {"items": "타이레놀"}},
+            {"header": {"resultCode": "00"}, "body": {"items": [{"itemName": "이름만 있음"}]}},
+            {"header": {"resultCode": "00"}},
+        ):
+            with self.subTest(payload=payload):
+                with patch.object(search.httpx, "get", return_value=api_response(json=payload)):
+                    response = await self.client.get("/?q=타이레놀")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("불러오지 못했습니다", response.text)
 
     # 키 두 형태 모두 인코딩되어 전달
     async def test_both_key_forms_reach_the_api_encoded(self):
