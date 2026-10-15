@@ -13,17 +13,18 @@ from app.views import templates
 
 router = APIRouter()
 
-# 로컬 .env의 MFDS_API_KEY를 읽습니다. 쉘 환경변수가 이미 있으면 그 값이 우선합니다.
+# .env의 MFDS_API_KEY 로드 (쉘 환경변수 우선)
 load_local_settings()
 
+# e약은요 API 주소, 타임아웃(초), 최대 조회 건수
 API_URL = "https://apis.data.go.kr/1471000/DrbEasyDrugInfoService/getDrbEasyDrugList"
 TIMEOUT = 10.0
 MAX_RESULTS = 30
 
-# 폼의 검색 기준 값 → e약은요 질의 파라미터. 이름과 효능(증상) 모두 서버에서 검색합니다.
+# 검색 기준 → e약은요 질의 파라미터
 SEARCH_FIELDS = {"name": "itemName", "symptom": "efcyQesitm"}
 
-# 상세 화면에 보여줄 응답 필드와 표시 이름입니다.
+# 상세 화면 표시 필드와 라벨
 DETAIL_FIELDS = [
     ("efcyQesitm", "효능"),
     ("useMethodQesitm", "용법"),
@@ -34,51 +35,54 @@ DETAIL_FIELDS = [
     ("depositMethodQesitm", "보관법"),
 ]
 
+# 페이지 공통 템플릿 값
 PAGE_CONTEXT = {
     "active": "search",
     "title": "약 검색",
     "description": "약 이름이나 증상 키워드로 약을 찾아보세요.",
 }
 
-# 검색 결과에서 본 품목명을 재사용해 선택 목록 표시에 추가 호출을 줄입니다.
-# 조회로 확인한 품목만 넣습니다. 그래야 키 개수가 실제 품목 수 안에서 멈추고,
-# URL로 들어온 임의의 item_seq가 메모리에 쌓이지 않습니다.
-# ponytail: 프로세스 메모리 캐시. 워커가 여러 개면 워커마다 따로 채워집니다. 공유가 필요해지면 공통 저장소로 옮깁니다.
+# 품목명 캐시(item_seq → 이름). 조회로 확인된 품목만 저장함.
+# ponytail: 프로세스 메모리 캐시, 워커별로 따로 채워짐. 공유 필요 시 공통 저장소로.
 _names = {}
 
 
 def api_key():
+    # 키가 없으면 표본 모드로 동작함
     return os.getenv("MFDS_API_KEY")
 
 
 def request_items(*params):
-    """e약은요 목록을 조회해 (품목 목록, 총건수)를 반환합니다."""
-    # 인증키는 한 번 복호한 뒤 다시 인코딩합니다. 그래야 README가 안내하는 Decoding 키와
-    # 이미 인코딩된 Encoding 키가 모두 동작하고, 수집 스크립트와 같은 .env 값을 공유할 수 있습니다.
+    """e약은요 목록을 조회해 (품목 목록, 총건수)를 반환함."""
+    # 복호 후 재인코딩: Decoding/Encoding 키 모두 동작
     service_key = quote(unquote(api_key() or ""), safe="")
     query = "&".join(
         (f"serviceKey={service_key}", "type=json", f"numOfRows={MAX_RESULTS}", "pageNo=1") + params
     )
     response = httpx.get(f"{API_URL}?{query}", timeout=TIMEOUT)
     response.raise_for_status()
-    # 인증 실패·한도 초과는 JSON이 아닌 XML로 돌아오므로 .json()에서 ValueError가 납니다.
+    # 인증 실패·한도 초과는 XML로 와서 .json()이 ValueError를 냄
     body = response.json().get("body") or {}
     items = body.get("items") or []
+    # 이름 캐시 갱신
     for item in items:
         _names[item["itemSeq"]] = item["itemName"]
     return items, body.get("totalCount") or 0
 
 
 def sample_search(field, term):
-    """인증키가 없을 때 쓰는 표본 검색. 실제 API와 같은 자료 구조를 돌려줍니다."""
+    """키 없을 때의 표본 검색 (API와 같은 구조 반환)."""
+    # 해당 필드에 검색어가 포함된 표본만
     matches = [drug for drug in SAMPLE_DRUGS if term in drug.get(field, "")]
+    # 선택 목록 이름 표시용 캐시
     for drug in SAMPLE_DRUGS:
         _names[drug["itemSeq"]] = drug["itemName"]
     return matches, len(matches)
 
 
 def find_one(item_seq):
-    """품목기준코드로 한 건을 조회합니다. 없으면 None."""
+    """품목기준코드로 한 건을 조회함. 없으면 None."""
+    # 표본 모드면 표본에서 찾음
     if not api_key():
         return next((drug for drug in SAMPLE_DRUGS if drug["itemSeq"] == item_seq), None)
     items, _ = request_items(f"itemSeq={quote(item_seq)}")
@@ -86,8 +90,9 @@ def find_one(item_seq):
 
 
 def page_url(path, selected, **extra):
-    """선택 목록과 검색 상태를 함께 유지하는 링크를 만듭니다."""
+    """선택 목록과 검색 상태를 함께 유지하는 링크를 만듦."""
     url = selection_url(path, selected)
+    # 값이 있는 추가 파라미터만 붙임
     query = urlencode({name: value for name, value in extra.items() if value})
     if not query:
         return url
@@ -95,7 +100,7 @@ def page_url(path, selected, **extra):
 
 
 def named_items(selected, **extra):
-    """선택 목록을 화면 표시용으로 바꿉니다. 이름을 모르면 조회하고, 선택 해제 링크를 함께 만듭니다."""
+    """선택 목록을 (이름, 해제 링크) 표시용으로 변환함."""
     items = []
     for item_seq in selected:
         name = _names.get(item_seq)
@@ -104,7 +109,7 @@ def named_items(selected, **extra):
                 drug = find_one(item_seq)
             except (httpx.HTTPError, ValueError, KeyError):
                 drug = None
-            # 확인된 품목만 캐시합니다. 못 찾은 코드는 품목코드를 그대로 보여주고 캐시하지 않습니다.
+            # 못 찾은 코드는 코드 그대로 표시하고 캐시하지 않음
             if drug:
                 name = _names[item_seq] = drug["itemName"]
             else:
@@ -118,6 +123,7 @@ def named_items(selected, **extra):
 
 
 def render(request: Request, name, **context):
+    # 페이지 공통 값(PAGE_CONTEXT) 위에 화면별 값을 덮어씀
     return templates.TemplateResponse(
         request=request, name=name, context={**PAGE_CONTEXT, **context},
     )
@@ -125,12 +131,16 @@ def render(request: Request, name, **context):
 
 @router.get("/", response_class=HTMLResponse)
 def page(request: Request):
+    """검색 화면: 검색어 검증 → 조회(API/표본) → 렌더링."""
+    # 선택 목록은 URL의 item_seq에서 복원 (상한까지)
     selected = selected_items(request)[:MAX_SELECTED_ITEMS]
+    # 검색어·기준 파싱 (모르는 기준은 이름으로)
     query = request.query_params.get("q", "").strip()
     by = request.query_params.get("by", "name")
     if by not in SEARCH_FIELDS:
         by = "name"
 
+    # 템플릿에 넘길 값
     view = {
         "query": query,
         "by": by,
@@ -144,11 +154,13 @@ def page(request: Request):
         "error": None,
     }
 
+    # q만 있고 비었으면 오류, 아예 없으면 첫 화면
     if "q" in request.query_params and not query:
         return render(request, "search.html", **{**view, "error": "검색어를 입력해 주세요."})
     if not query:
         return render(request, "search.html", **view)
 
+    # 실패는 빈 결과가 아니라 오류 안내로 표시
     try:
         field = SEARCH_FIELDS[by]
         if api_key():
@@ -160,6 +172,7 @@ def page(request: Request):
     except (httpx.HTTPError, ValueError, KeyError):
         view["error"] = "의약품 정보를 불러오지 못했습니다. 인증키 설정과 네트워크를 확인해 주세요."
     else:
+        # 결과마다 상세·선택 링크 생성
         view["total"] = total
         view["matches"] = [
             {
@@ -177,10 +190,13 @@ def page(request: Request):
 
 @router.get("/drug/{item_seq}", response_class=HTMLResponse)
 def detail(request: Request, item_seq: str):
+    """상세 화면: 품목 1건을 조회해 DETAIL_FIELDS 섹션으로 보여줌."""
+    # 선택 목록은 URL의 item_seq에서 복원 (상한까지)
     selected = selected_items(request)[:MAX_SELECTED_ITEMS]
     query = request.query_params.get("q", "").strip()
     by = request.query_params.get("by", "name")
 
+    # 기본값. 조회 성공 시 drug를 채움
     view = {
         "title": "약 상세정보",
         "description": "선택한 약의 효능과 주의사항을 확인하세요.",
@@ -200,6 +216,7 @@ def detail(request: Request, item_seq: str):
     except (httpx.HTTPError, ValueError, KeyError):
         view["error"] = "의약품 정보를 불러오지 못했습니다. 인증키 설정과 네트워크를 확인해 주세요."
     else:
+        # 없는 코드면 안내 문구만 표시
         if drug is None:
             view["error"] = "해당 품목기준코드의 약을 찾지 못했습니다."
         else:
@@ -208,6 +225,7 @@ def detail(request: Request, item_seq: str):
                 "item_seq": drug["itemSeq"],
                 "name": drug["itemName"],
                 "company": drug.get("entpName", ""),
+                # 값이 있는 항목만 (라벨, 본문)으로 만듦
                 "sections": [(label, drug[field]) for field, label in DETAIL_FIELDS if drug.get(field)],
                 "selected": item_seq in selected,
                 "select_url": page_url("/", selected + [item_seq], q=query, by=by),
