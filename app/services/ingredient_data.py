@@ -23,7 +23,7 @@ SUCCESS_CODES = {"00", "0", "0000"}
 NO_DATA_CODES = {"03"}
 
 
-# PR #5의 키 없는 검색 표본과 같은 품목코드를 사용한다. 실제 서비스
+# 키 없는 검색 표본과 같은 품목코드를 사용한다. 실제 서비스
 # 조회를 대신하는 자료가 아니라 검색→선택→비교 흐름을 확인하는 fixture다.
 SAMPLE_DRUGS = {
     "202106092": Drug(
@@ -183,7 +183,7 @@ def fetch_selected_drugs(item_seqs):
             drugs[item_seq] = drug
         return drugs, {
             "sample": True,
-            "source": "검색 PR #5와 맞춘 고정 시연 표본",
+            "source": "검색 기능과 맞춘 고정 시연 표본",
             "as_of": "실제 조회 결과 아님",
             "issues": issues,
         }
