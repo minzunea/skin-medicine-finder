@@ -23,6 +23,11 @@ MAX_RESULTS = 30
 # 폼의 검색 기준 값 → e약은요 질의 파라미터. 이름과 효능(증상) 모두 서버에서 검색합니다.
 SEARCH_FIELDS = {"name": "itemName", "symptom": "efcyQesitm"}
 
+# 공공데이터포털 공통 결과코드. 00은 정상, 03은 "조건에 맞는 데이터 없음"으로
+# 둘 다 API 실패가 아닙니다. 그 외 코드는 실패로 취급합니다.
+RESULT_CODE_OK = "00"
+RESULT_CODE_NO_DATA = "03"
+
 # 상세 화면에 보여줄 응답 필드와 표시 이름입니다.
 DETAIL_FIELDS = [
     ("efcyQesitm", "효능"),
@@ -62,11 +67,36 @@ def request_items(*params):
     response = httpx.get(f"{API_URL}?{query}", timeout=TIMEOUT)
     response.raise_for_status()
     # 인증 실패·한도 초과는 JSON이 아닌 XML로 돌아오므로 .json()에서 ValueError가 납니다.
-    body = response.json().get("body") or {}
-    items = body.get("items") or []
+    data = response.json()
+    header = data.get("header") if isinstance(data, dict) else None
+    result_code = header.get("resultCode") if isinstance(header, dict) else None
+
+    # NODATA_ERROR(03)는 "조건에 맞는 데이터 없음"이라는 정상 응답이지 실패가 아닙니다.
+    if result_code == RESULT_CODE_NO_DATA:
+        return [], 0
+    # 그 외 resultCode가 00이 아니면 HTTP 200으로 온 오류 응답입니다.
+    # 과거엔 이 경우를 items 없음과 구분하지 못해 "검색 결과 0건"으로 보였습니다.
+    if result_code != RESULT_CODE_OK:
+        raise ValueError(f"e약은요 API가 오류를 반환했습니다 (resultCode={result_code})")
+
+    # resultCode가 00이면 body가 반드시 있어야 하는 구조입니다. 없으면 구조 이상입니다.
+    body = data.get("body")
+    if not isinstance(body, dict):
+        raise ValueError("e약은요 API 응답 구조가 예상과 다릅니다 (body)")
+
+    items = body.get("items")
+    if items is None:
+        items = []
+    # 구조가 예상과 다르면(목록이 아니거나 itemSeq가 없는 항목) 여기서 바로 실패시킵니다.
+    # 과거엔 이런 경우 아래 for문에서 바로 500이 났습니다.
+    if not isinstance(items, list) or not all(
+        isinstance(item, dict) and "itemSeq" in item for item in items
+    ):
+        raise ValueError("e약은요 API 응답 구조가 예상과 다릅니다 (items)")
+
     for item in items:
-        _names[item["itemSeq"]] = item["itemName"]
-    return items, body.get("totalCount") or 0
+        _names[item["itemSeq"]] = item.get("itemName", "")
+    return items, (body.get("totalCount") or 0)
 
 
 def sample_search(field, term):

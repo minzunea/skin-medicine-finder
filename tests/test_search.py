@@ -133,7 +133,7 @@ class ApiFailures(unittest.IsolatedAsyncioTestCase):
         self.assertIn("불러오지 못했습니다", response.text)
 
     async def test_successful_response_caches_names_for_selection(self):
-        payload = {"body": {"totalCount": 1, "items": [
+        payload = {"header": {"resultCode": "00"}, "body": {"totalCount": 1, "items": [
             {"itemSeq": TYLENOL, "itemName": "타이레놀정500밀리그람(아세트아미노펜)", "entpName": "켄뷰코리아판매유한회사"},
         ]}}
         with patch.object(search.httpx, "get", return_value=api_response(json=payload)) as get:
@@ -142,6 +142,38 @@ class ApiFailures(unittest.IsolatedAsyncioTestCase):
             await self.client.get(f"/?item_seq={TYLENOL}")
         self.assertIn("타이레놀정500밀리그람", body.text)
         self.assertEqual(get.call_count, 1)
+
+    async def test_nodata_result_code_is_an_empty_result_not_an_error(self):
+        # resultCode 03(NODATA_ERROR)은 "조건에 맞는 데이터 없음"이라는 정상 응답입니다.
+        payload = {"header": {"resultCode": "03", "resultMsg": "NODATA_ERROR"}}
+        with patch.object(search.httpx, "get", return_value=api_response(json=payload)):
+            response = await self.client.get("/?q=존재하지않는성분명")
+        self.assertIn("검색 결과가 없습니다", response.text)
+        self.assertNotIn("불러오지 못했습니다", response.text)
+
+    async def test_json_error_result_code_is_reported_not_shown_as_empty(self):
+        # HTTP 200 + JSON이지만 resultCode가 00/03이 아닌 실패 응답.
+        # 과거엔 items가 없다는 이유만으로 "검색 결과 0건"으로 표시됐습니다.
+        payload = {"header": {"resultCode": "22", "resultMsg": "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR"}}
+        with patch.object(search.httpx, "get", return_value=api_response(json=payload)):
+            response = await self.client.get("/?q=타이레놀")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("불러오지 못했습니다", response.text)
+        self.assertNotIn("검색 결과가 없습니다", response.text)
+
+    async def test_malformed_body_structure_is_reported_not_a_500(self):
+        # body.items가 목록이 아니거나 항목에 itemSeq가 없는 경우.
+        # 과거엔 아래에서 바로 KeyError/TypeError로 500이 났습니다.
+        for payload in (
+            {"header": {"resultCode": "00"}, "body": {"items": "타이레놀"}},
+            {"header": {"resultCode": "00"}, "body": {"items": [{"itemName": "이름만 있음"}]}},
+            {"header": {"resultCode": "00"}},
+        ):
+            with self.subTest(payload=payload):
+                with patch.object(search.httpx, "get", return_value=api_response(json=payload)):
+                    response = await self.client.get("/?q=타이레놀")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("불러오지 못했습니다", response.text)
 
     async def test_both_key_forms_reach_the_api_encoded(self):
         # README는 Decoding 키를 넣으라고 안내하고, 포털은 Encoding 키도 같이 제공합니다.
