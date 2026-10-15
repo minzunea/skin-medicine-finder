@@ -9,7 +9,7 @@ def load_local_settings():
     path = ROOT / '.env'
     if not path.exists():
         return
-    allowed = {'MFDS_API_KEY', 'MFDS_INGREDIENT_ENDPOINT', 'INGREDIENT_DB_PATH'}
+    allowed = {'MFDS_API_KEY', 'MFDS_INGREDIENT_ENDPOINT'}
     for line in path.read_text().splitlines():
         line = line.strip()
         if not line or line.startswith('#') or '=' not in line:

@@ -102,4 +102,4 @@ if __name__ == '__main__':
         target, manifest = collect(args.endpoint, args.out, os.environ.get('MFDS_API_KEY', ''), args.rows, args.max_pages, {"Item_seq": args.item_seq} if args.item_seq else None)
         print(json.dumps({'directory': str(target), **manifest}, ensure_ascii=False, indent=2))
     except (ValueError, OSError, KeyError, TypeError):
-        parser.exit(1, '수집 실패: 인증·공식 명세·응답 형식·원본 건수를 확인하세요. 원본은 DB 완료 자료로 표시하지 않습니다.\n')
+        parser.exit(1, '수집 실패: 인증·공식 명세·응답 형식·원본 건수를 확인하세요.\n')

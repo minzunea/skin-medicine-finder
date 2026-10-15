@@ -1,4 +1,4 @@
-"""정상 일반의약품 일부의 허가 상세와 주성분 원본을 대조해 DB를 만든다."""
+"""정상 일반의약품 일부의 허가 상세와 주성분 원본을 수집·대조한다."""
 import argparse
 import csv
 from datetime import date
@@ -11,7 +11,6 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.config import load_local_settings
 from scripts.collect_ingredients import collect, validate_response
-from scripts.import_ingredients import build_database
 
 BASE = 'https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/'
 
@@ -58,7 +57,7 @@ def map_ingredients(detail, rows, pages_complete):
             for code, name in sorted(mapped.items())], complete
 
 
-def sync(terms, limit, raw_dir, output):
+def sync(terms, limit, raw_dir):
     load_local_settings()
     key = os.environ.get('MFDS_API_KEY', '')
     if not key:
@@ -96,9 +95,13 @@ def sync(terms, limit, raw_dir, output):
             writer = csv.DictWriter(handle, fieldnames=fields)
             writer.writeheader()
             writer.writerows(rows)
-    counts = build_database(normalized_dir / 'drugs.csv', normalized_dir / 'ingredients.csv', output,
-                            '식약처 의약품 제품 허가정보08 · ' + '·'.join(terms) + f' 검색 중 일부 {len(drugs)}품목', date.today().isoformat())
     (normalized_dir / 'verification.json').write_text(json.dumps(verification, ensure_ascii=False, indent=2))
+    counts = {
+        'drugs': len(drugs),
+        'ingredients': len(ingredients),
+        'complete_drugs': sum(bool(drug['ingredients_complete']) for drug in drugs),
+        'checked_on': date.today().isoformat(),
+    }
     return counts, verification
 
 
@@ -107,12 +110,11 @@ if __name__ == '__main__':
     parser.add_argument('--term', action='append', required=True)
     parser.add_argument('--limit', type=int, default=10)
     parser.add_argument('--raw-dir', default='data/raw/subset08')
-    parser.add_argument('--output', default='data/ingredients.db')
     args = parser.parse_args()
     if not 1 <= args.limit <= 50:
         parser.error('limit는 1~50이어야 합니다.')
     try:
-        counts, verification = sync(args.term, args.limit, args.raw_dir, args.output)
+        counts, verification = sync(args.term, args.limit, args.raw_dir)
         print(json.dumps({'counts': counts, 'verification': verification}, ensure_ascii=False, indent=2))
     except (ValueError, OSError, KeyError, TypeError):
         parser.exit(1, '동기화 실패: 인증·응답 필드·품목 연결·완전성·원료코드 검증을 확인하세요.\n')
