@@ -186,11 +186,12 @@ class ApiFailures(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("검색 결과가 없습니다", response.text)
 
     async def test_malformed_body_structure_is_reported_not_a_500(self):
-        # body.items가 목록이 아니거나 항목에 itemSeq가 없는 경우.
+        # body.items가 목록이 아니거나 필수 필드가 없는 경우.
         # 과거엔 아래에서 바로 KeyError/TypeError로 500이 났습니다.
         for payload in (
             {"header": {"resultCode": "00"}, "body": {"items": "타이레놀"}},
             {"header": {"resultCode": "00"}, "body": {"items": [{"itemName": "이름만 있음"}]}},
+            {"header": {"resultCode": "00"}, "body": {"items": [{"itemSeq": TYLENOL}]}},
             {"header": {"resultCode": "00"}},
         ):
             with self.subTest(payload=payload):

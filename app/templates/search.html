@@ -33,7 +33,7 @@
       {% elif selected|length >= max_selected_items %}
       <span>선택 상한 {{ max_selected_items }}개 도달</span>
       {% else %}
-      <a href="{{ drug.select_url }}">선택</a>
+      <a href="{{ drug.select_url }}" aria-label="{{ drug.name }} 선택">선택</a>
       {% endif %}
     </li>
     {% endfor %}
@@ -49,7 +49,7 @@
   {% if selected_drugs %}
   <ul>
     {% for drug in selected_drugs %}
-    <li>{{ drug.name }} <a href="{{ drug.remove_url }}">제거</a></li>
+    <li>{{ drug.name }} <a href="{{ drug.remove_url }}" aria-label="{{ drug.name }} 제거">제거</a></li>
     {% endfor %}
   </ul>
   <p><a href="{{ compare_url }}">선택한 약 비교하기</a></p>

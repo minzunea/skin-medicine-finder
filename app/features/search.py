@@ -87,10 +87,15 @@ def request_items(*params):
     items = body.get("items")
     if items is None:
         items = []
-    # 목록이 아니거나 itemSeq 없는 항목이 섞이면 여기서 바로 실패시킴
-    # (과거엔 아래 for문에서 바로 500이 났음)
+    # 목록이 아니거나 화면·선택 연결에 필요한 식별자/이름이 빠진 항목이
+    # 섞이면 여기서 실패시킨다. 렌더링 중 KeyError로 500이 나면 안 된다.
     if not isinstance(items, list) or not all(
-        isinstance(item, dict) and "itemSeq" in item for item in items
+        isinstance(item, dict)
+        and isinstance(item.get("itemSeq"), str)
+        and item["itemSeq"].strip()
+        and isinstance(item.get("itemName"), str)
+        and item["itemName"].strip()
+        for item in items
     ):
         raise ValueError("e약은요 API 응답 구조가 예상과 다릅니다 (items)")
 
@@ -178,7 +183,7 @@ def page(request: Request):
         "max_selected_items": MAX_SELECTED_ITEMS,
         "selected": selected,
         "selected_drugs": named_items(selected, q=query, by=by),
-        "nav_search_url": page_url("/", selected, q=query, by=by),
+        "search_url": page_url("/", selected, q=query, by=by),
         "compare_url": page_url("/compare", selected),
         "matches": [],
         "total": 0,
@@ -235,7 +240,7 @@ def detail(request: Request, item_seq: str):
         "max_selected_items": MAX_SELECTED_ITEMS,
         "selected": selected,
         "back_url": page_url("/", selected, q=query, by=by),
-        "nav_search_url": page_url("/", selected, q=query, by=by),
+        "search_url": page_url("/", selected, q=query, by=by),
         "compare_url": page_url("/compare", selected),
         "drug": None,
         "error": None,
