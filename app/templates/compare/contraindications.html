@@ -1,5 +1,83 @@
 <section class="panel" aria-labelledby="interaction-heading">
     <h2 id="interaction-heading">병용금기 확인</h2>
     <p class="muted">약 조합별 확인 결과가 표시됩니다.</p>
-    <button type="button" disabled>확인하기</button>
-  </section>
+
+    <form id="contraindications-form"
+          method="post"
+          action="/compare/contraindications">
+
+        <div>
+            <label for="drug1">약물 1:</label>
+            <input type="text" id="drug1" name="drug1" required>
+        </div>
+
+        <div>
+            <label for="drug2">약물 2:</label>
+            <input type="text" id="drug2" name="drug2" required>
+        </div>
+
+        <button type="submit">확인하기</button>
+    </form>
+
+    <!-- 결과가 표시될 자리 -->
+    <div id="contraindications-result"
+         aria-live="polite"
+         style="margin-top: 20px;">
+        {% if result %}
+            <p><strong>검사 결과:</strong> {{ result }}</p>
+            <p><strong>선택한 약:</strong> {{ items | join(', ') }}</p>
+        {% endif %}
+    </div>
+</section>
+
+<script>
+(() => {
+    const form = document.getElementById("contraindications-form");
+    const resultBox = document.getElementById("contraindications-result");
+    const button = form.querySelector('button[type="submit"]');
+
+    form.addEventListener("submit", async (event) => {
+        // 기본 동작인 페이지 이동을 막음
+        event.preventDefault();
+
+        const formData = new FormData(form);
+
+        button.disabled = true;
+        button.textContent = "확인 중...";
+        resultBox.textContent = "결과를 확인하고 있습니다.";
+        resultBox.setAttribute("aria-busy", "true");
+
+        try {
+            // 입력값을 기존 Python POST 함수로 전송
+            const response = await fetch(form.action, {
+                method: "POST",
+                body: formData
+            });
+
+            if (!response.ok) {
+                throw new Error(`서버 오류 (${response.status})`);
+            }
+
+            // 서버가 반환한 HTML에서 결과 부분만 가져옴
+            const html = await response.text();
+            const page = new DOMParser().parseFromString(html, "text/html");
+            const newResult = page.getElementById("contraindications-result");
+
+            if (!newResult) {
+                throw new Error("응답에서 결과 영역을 찾지 못했습니다.");
+            }
+
+            resultBox.replaceChildren(
+                ...Array.from(newResult.childNodes)
+            );
+        } catch (error) {
+            resultBox.textContent =
+                `결과를 불러오지 못했습니다. ${error.message}`;
+        } finally {
+            button.disabled = false;
+            button.textContent = "확인하기";
+            resultBox.setAttribute("aria-busy", "false");
+        }
+    });
+})();
+</script>
