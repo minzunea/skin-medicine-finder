@@ -14,6 +14,10 @@ from app.services.selection import selected_items, selection_url
 from app.services.dur_data import DataUnavailable, load_snapshot
 from app.views import templates
 
+from app.services.dur_api_check import (
+    DURMappingUnavailable,
+    check_selected_with_api,
+)
 router = APIRouter(prefix="/compare/contraindications")
 
 
@@ -136,9 +140,15 @@ async def show_form(request: Request):
             result = _error_result(selected, str(exc))
         else:
             try:
-                snapshot = await run_in_threadpool(load_snapshot)
-                result = evaluate(checked, snapshot)
-            except (DataUnavailable, OSError, ValueError) as exc:
+                result = await run_in_threadpool(
+                    check_selected_with_api, checked
+                )
+            except (
+                DURMappingUnavailable,
+                DataUnavailable,
+                OSError,
+                ValueError,
+            ) as exc:
                 result = _error_result(checked, str(exc))
 
     check_url = selection_url(
@@ -178,9 +188,10 @@ async def check_contraindications(request: Request):
         result = _error_result(selected, str(exc))
     else:
         try:
-            snapshot = await run_in_threadpool(load_snapshot)
-            result = evaluate(selected, snapshot)
-        except (DataUnavailable, OSError, ValueError) as exc:
+            result = await run_in_threadpool(
+                check_selected_with_api, selected
+            )
+        except (DURMappingUnavailable, DataUnavailable, OSError, ValueError) as exc:
             result = _error_result(selected, str(exc))
 
     return templates.TemplateResponse(
