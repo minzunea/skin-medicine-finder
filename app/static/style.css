@@ -25,3 +25,13 @@ button:disabled, input:disabled { cursor: not-allowed; }
 footer { max-width: 1000px; margin: auto; padding: 24px; border-top: 1px solid #dce6df; color: #65776f; font-size: 13px; }
 a:focus-visible { outline: 3px solid #26765a; outline-offset: 3px; }
 @media (max-width: 600px) { .header { align-items: flex-start; flex-direction: column; gap: 16px; } main { margin-top: 32px; } .columns { grid-template-columns: 1fr; gap: 0; } .panel { padding: 20px; } nav a { padding: 8px 12px; } }
+
+.action, .action-link { background: #176447; color: white; cursor: pointer; }
+.action-link { display: inline-block; padding: 10px 16px; border-radius: 8px; }
+fieldset { border: 1px solid #dce6df; border-radius: 8px; margin-bottom: 20px; padding: 16px; }
+fieldset input[type="checkbox"] { width: auto; margin-right: 8px; accent-color: #176447; }
+button:focus-visible, input:focus-visible { outline: 3px solid #26765a; outline-offset: 3px; }
+
+.drug-results { padding-left: 20px; }
+.drug-results > li { margin: 16px 0; }
+.drug-results form { display: inline-block; margin-left: 12px; }
