@@ -124,21 +124,57 @@ def _error_result(items, message):
             "as_of": "미확인", "message": "병용금기 검사를 완료하지 못했습니다."}
 
 
-@router.get("")
+@router.get("", response_class=HTMLResponse)
 async def show_form(request: Request):
-    items = selected_items(request)
-    return RedirectResponse(url=selection_url("/compare", items), status_code=303)
+    selected = selected_items(request)
+    result = None
+
+    if "check" in request.query_params:
+        try:
+            checked = _check_item_seqs(selected)
+        except ValueError as exc:
+            result = _error_result(selected, str(exc))
+        else:
+            try:
+                snapshot = await run_in_threadpool(load_snapshot)
+                result = evaluate(checked, snapshot)
+            except (DataUnavailable, OSError, ValueError) as exc:
+                result = _error_result(checked, str(exc))
+
+    check_url = selection_url(
+        "/compare/contraindications", selected
+    )
+    check_url += ("&" if selected else "?") + "check=1"
+
+    return templates.TemplateResponse(
+        request=request,
+        name="contraindications_page.html",
+        context={
+            "active": "compare",
+            "title": "병용금기 검사",
+            "description": "선택한 약품의 병용금기 관계를 확인합니다.",
+            "selected": selected,
+            "result": result,
+            "check_url": check_url,
+            "compare_url": selection_url("/compare", selected),
+            "search_url": selection_url("/", selected),
+            "min_items": MIN_COMPARE_ITEMS,
+            "max_items": MAX_SELECTED_ITEMS,
+        },
+    )
 
 
 @router.post("", response_class=HTMLResponse)
 async def check_contraindications(request: Request):
     form = await request.form()
-    # /compare에서 전달하는 다중 hidden input 형식
     incoming = form.getlist("item_seq")
+
     try:
         selected = _check_item_seqs(incoming)
     except ValueError as exc:
-        selected = [v for v in incoming if isinstance(v, str)][:MAX_SELECTED_ITEMS]
+        selected = [
+            v for v in incoming if isinstance(v, str)
+        ][:MAX_SELECTED_ITEMS]
         result = _error_result(selected, str(exc))
     else:
         try:
@@ -146,7 +182,11 @@ async def check_contraindications(request: Request):
             result = evaluate(selected, snapshot)
         except (DataUnavailable, OSError, ValueError) as exc:
             result = _error_result(selected, str(exc))
-    # partial 템플릿이므로 기존 JS에서 응답 HTML을 해당 영역에만 삽입
-    return templates.TemplateResponse(request=request,
-                                      name="compare/contraindications.html",
-                                      context={"result": result})
+
+    return templates.TemplateResponse(
+        request=request,
+        name="compare/contraindications.html",
+        context={"result": result},
+    )
+
+
