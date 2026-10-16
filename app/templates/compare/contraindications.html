@@ -2,7 +2,7 @@
 <section class="panel" aria-labelledby="dur-heading" data-dur-result="true">
   <h3 id="dur-heading">병용금기 검사 결과</h3>
   <p role="status">{{ result.message }}</p>
-  <p>검사 대상 {{ result.items|length }}개 · 금기 관계 발견 {{ result.relations|length }}건</p>
+  <p>검사 대상 {{ result["items"]|length }}개 · 금기 관계 발견 {{ result.relations|length }}건</p>
   <p><strong>관계 발견:</strong> {{ '예' if result.found else '아니요' }} ·
      <strong>검사 완료:</strong> {{ '예' if result.complete else '아니요' }}</p>
   <p><small>자료 출처: {{ result.source }} · 기준일: {{ result.as_of }}</small></p>

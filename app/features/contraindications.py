@@ -49,6 +49,8 @@ def evaluate(selected, snapshot):
                           "ingredients": ingredients})
         if not ingredients:
             issues.append(f"품목 {item_seq}: 성분 목록 미확인")
+        if product.get("ingredients_complete") is False:
+            issues.append(f"품목 {item_seq}: 병용금기 품목 CSV만으로는 전체 유효성분 목록 완전성을 확인할 수 없습니다.")
         for ing in ingredients:
             code = str(ing.get("code") or "").strip()
             if not code:
