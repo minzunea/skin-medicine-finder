@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+{% if metadata %}
+<p class="notice">{% if metadata.sample %}<strong>샘플 모드</strong> · 고정 표본으로 기능을 확인합니다. 실제 조회 결과가 아닙니다.{% else %}출처: {{ metadata.source }} · 기준일: {{ metadata.as_of }}{% endif %}</p>
+{% endif %}
+{% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+{% if metadata and metadata.issues %}
+<section class="panel" aria-labelledby="source-status-heading">
+  <h2 id="source-status-heading">자료 확인 상태</h2>
+  <ul>{% for issue in metadata.issues %}<li><strong>{{ issue.item_seq }}</strong> · {{ issue.message }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if metadata and drugs %}
+<section class="panel" aria-labelledby="choose-heading">
+  <h2 id="choose-heading">비교할 약 선택</h2>
+  <p id="selection-help" class="muted">서로 다른 약을 {{ min_compare_items }}~{{ max_selected_items }}개 선택해 주세요.</p>
+  <form action="/compare/duplicates" method="get">
+    {% for seq in selected if seq not in drugs %}<input type="hidden" name="item_seq" value="{{ seq }}">{% endfor %}
+    <fieldset aria-describedby="selection-help">
+      <legend>약 목록</legend>
+      {% for item_seq, drug in drugs.items() %}
+      <label><input type="checkbox" name="item_seq" value="{{ item_seq }}" {% if item_seq in selected %}checked{% endif %}> {{ drug.name }}</label>
+      {% endfor %}
+    </fieldset>
+    <button class="action" type="submit" name="check" value="1">중복 확인</button>
+  </form>
+</section>
+{% elif metadata and not metadata.sample %}
+<div class="empty">검색에서 비교할 약을 먼저 선택해 주세요.</div>
+{% endif %}
+{% if result is not none %}
+<section class="panel" aria-labelledby="result-heading" aria-live="polite">
+  <h2 id="result-heading">동일성분 비교 결과</h2>
+  <p role="status">{% if result.duplicates_complete %}선택한 모든 약의 성분 확인 완료{% else %}검사 미완료 · 성분 미확인 약이 있습니다.{% endif %}</p>
+  {% if result.duplicates %}
+  <ul>{% for duplicate in result.duplicates %}
+    <li><strong>{{ duplicate.name }}</strong> <span class="muted">({{ duplicate.code }})</span>
+      <ul>{% for drug in duplicate.drugs %}<li>{{ drug.name }}</li>{% endfor %}</ul>
+    </li>
+  {% endfor %}</ul>
+  {% else %}
+  <p>{% if result.duplicates_complete %}조회한 자료에서 동일성분 중복이 없습니다.{% else %}확인된 성분에서는 중복이 없습니다. 미확인 약은 비교하지 못했습니다.{% endif %}</p>
+  {% endif %}
+  {% if result.unverified_items %}
+  <h3>성분 미확인</h3>
+  <ul>{% for drug in result.unverified_items %}<li>{{ drug.name }}</li>{% endfor %}</ul>
+  {% endif %}
+  <p class="muted">동일성분 비교 결과만으로 병용 안전성이나 과량 여부를 판단할 수 없습니다.</p>
+</section>
+{% endif %}
+<a class="action-link" href="{{ compare_url }}">약 비교로 돌아가기</a>
+<a class="action-link" href="{{ search_url }}">약 선택 수정</a>
+{% endblock %}

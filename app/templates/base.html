@@ -11,7 +11,7 @@
     <a class="brand" href="/">피부약 찾으세요<span>일반의약품 정보</span></a>
     <nav aria-label="주요 메뉴">
       {% for key, href, label in [('search', '/', '약 검색'), ('photo', '/photo', '사진 분류'), ('compare', '/compare', '약 비교')] %}
-      <a href="{{ href }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
+      <a href="{{ search_url if key == 'search' and search_url is defined else compare_url if key == 'compare' and compare_url is defined else href }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
   </header>
