@@ -156,11 +156,25 @@ def evaluate_api_mapping(selected, drugs, metadata, mapping):
             f"{len(mapping['compound_rules'])}건은 미지원입니다."
         )
 
-    if mapping["skipped_rows"]:
+    unmapped_count = sum(
+        1
+        for row in mapping["skipped_rows"]
+        if row.get("reason") == "DUR 코드 또는 M 원료코드 미확인"
+    )
+
+    deleted_count = sum(
+        1
+        for row in mapping["skipped_rows"]
+        if row.get("value") == "삭제"
+    )
+
+    if unmapped_count:
         issues.append(
-            f"코드 미확인·삭제 등으로 분리된 DUR 항목 "
-            f"{len(mapping['skipped_rows'])}건이 있습니다."
+            f"원료코드 매핑 미지원 DUR 규칙 "
+            f"{unmapped_count}건은 검사에서 제외되었습니다."
         )
+
+    # 삭제된 규칙은 검사 미완료 사유가 아니라 별도 정보로 관리
 
     if not mapping["mapping_complete"]:
         issues.append(
