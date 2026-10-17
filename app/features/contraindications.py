@@ -1,167 +1,203 @@
-import os
+"""병용금기 검사: 반복 item_seq -> 성분 집합 -> DUR 관계.
 
-import httpx
-from fastapi import APIRouter, Form, Request
+데이터 어댑터: app.services.dur_data (동봉). 검증된 자료를 적재하기 전에는
+검사 완료/금기 없음으로 표현하지 않는다.
+"""
+from collections import defaultdict
+
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
+from app.schemas import MAX_SELECTED_ITEMS, MIN_COMPARE_ITEMS
+from app.services.selection import selected_items, selection_url
+from app.services.dur_data import DataUnavailable, load_snapshot
 from app.views import templates
 
-
+from app.services.dur_api_check import (
+    DURMappingUnavailable,
+    check_selected_with_api,
+)
 router = APIRouter(prefix="/compare/contraindications")
 
-# 실제 API 연결 시 주소와 인증 방식을 수정
-PLACEHOLDER_API_URL = "https://api.dur.example/contraindications"
-API_URL = os.getenv("DUR_API_URL", PLACEHOLDER_API_URL)
-API_KEY = os.getenv("DUR_API_KEY")
+
+def _check_item_seqs(values):
+    values = list(dict.fromkeys(v.strip() for v in values if isinstance(v, str) and v.strip()))
+    if not MIN_COMPARE_ITEMS <= len(values) <= MAX_SELECTED_ITEMS:
+        raise ValueError(f"서로 다른 약을 {MIN_COMPARE_ITEMS}~{MAX_SELECTED_ITEMS}개 선택해 주세요.")
+    if any(not v.isascii() or not v.isdigit() or len(v) > 30 for v in values):
+        raise ValueError("품목기준코드(item_seq)는 숫자 문자열이어야 합니다.")
+    return values
 
 
-def parse_api_result(data):
+def evaluate(selected, snapshot):
+    """자료 전체성 검증과 별개로 확인 가능한 금기 관계는 계속 탐지한다.
+
+    snapshot.products: item_seq -> {name, ingredients: [{code,name,amount,unit,basis}]}
+    snapshot.rules: [{left_code,right_code,reason,conditions,source,as_of}]
+    snapshot.covered_codes: 금기 관계 유무를 완전 조회한 성분코드의 목록
+    snapshot.mapping_complete: 원천의 코드 매핑/자료 수집 완결 여부
     """
-    현재 구현에서 사용하는 임시 API 응답 형식:
+    issues = []
+    dosage_limitations = []
+    per_code = defaultdict(list)
+    medicines = []
+    for item_seq in selected:
+        product = snapshot.products.get(item_seq)
+        if product is None:
+            issues.append(f"품목 {item_seq}: 성분 자료 또는 품목 매핑 미확인")
+            medicines.append({"item_seq": item_seq, "name": item_seq, "ingredients": []})
+            continue
+        ingredients = product.get("ingredients", [])
+        medicines.append({"item_seq": item_seq, "name": product.get("name") or item_seq,
+                          "ingredients": ingredients})
+        if not ingredients:
+            issues.append(f"품목 {item_seq}: 성분 목록 미확인")
+        if product.get("ingredients_complete") is False:
+            issues.append(f"품목 {item_seq}: 병용금기 품목 CSV만으로는 전체 유효성분 목록 완전성을 확인할 수 없습니다.")
+        for ing in ingredients:
+            code = str(ing.get("code") or "").strip()
+            if not code:
+                issues.append(f"품목 {item_seq}: 성분코드 매핑 누락")
+                continue
+            if ing.get("amount") is None or not ing.get("unit") or not ing.get("basis"):
+                # 금기 관계 탐지는 계속 수행하며 함량 기반 적용 조건은 확정하지 않는다.
+                dosage_limitations.append(f"품목 {item_seq} 성분 {code}: 함량/단위/기준단위 미확인 (용량 조건 판정 불가)")
+            per_code[code].append({"item_seq": item_seq,
+                                   "drug_name": product.get("name") or item_seq,
+                                   "code": code, "name": ing.get("name") or code,
+                                   "amount": ing.get("amount"), "unit": ing.get("unit"),
+                                   "basis": ing.get("basis")})
 
-    병용금기 있음:
-    {
-        "is_contraindicated": true,
-        "reasons": ["병용금기 사유"]
-    }
+    if not snapshot.mapping_complete:
+        issues.append("DUR 원천의 성분코드 매핑 또는 자료 적재 범위가 미완료입니다.")
+    for code in sorted(per_code):
+        if code not in snapshot.covered_codes:
+            issues.append(f"성분 {code}: DUR 관계 조회 범위 미확인")
 
-    병용금기 없음:
-    {
-        "is_contraindicated": false,
-        "reasons": []
-    }
+    findings = {}
+    for rule in snapshot.rules:
+        a, b = str(rule["left_code"]), str(rule["right_code"])
+        if a not in per_code or b not in per_code:
+            continue
+        product_pairs = set()
+        for left in per_code[a]:
+            for right in per_code[b]:
+                if left["item_seq"] != right["item_seq"]:
+                    product_pairs.add(tuple(sorted((left["item_seq"], right["item_seq"]))))
+        if not product_pairs:
+            continue
+        pair = tuple(sorted((a, b)))
+        # 같은 금기쌍이라도 적용 조건이나 근거가 달라지면 별도 기록
+        key = (pair, rule.get("reason", ""), rule.get("conditions", ""),
+               rule.get("source", ""), rule.get("as_of", ""))
+        if key not in findings:
+            findings[key] = {"codes": pair,
+                             "ingredient_names": [per_code[c][0]["name"] for c in pair],
+                             "reason": rule.get("reason") or "원천에 상세 사유 없음",
+                             "conditions": rule.get("conditions") or "원천에 별도 조건 없음",
+                             "source": rule.get("source") or snapshot.source,
+                             "as_of": rule.get("as_of") or snapshot.as_of,
+                             "drug_pairs": set(),
+                             "condition_scope": "적용 조건은 원문을 표시하며 실제 투여량/횟수 조건은 판정하지 않습니다."}
+        findings[key]["drug_pairs"].update(product_pairs)
 
-    판정 불가:
-    {
-        "is_contraindicated": null,
-        "reasons": []
-    }
+    relations = []
+    for found in findings.values():
+        found["drug_pairs"] = [
+            [{"item_seq": seq, "name": next((m["name"] for m in medicines if m["item_seq"] == seq), seq)}
+             for seq in pair]
+            for pair in sorted(found["drug_pairs"])
+        ]
+        relations.append(found)
+    relations.sort(key=lambda r: (r["codes"], r["reason"], r["conditions"]))
+    complete = not issues
+    return {"items": selected, "medicines": medicines, "relations": relations,
+            "found": bool(relations), "complete": complete, "issues": list(dict.fromkeys(issues)),
+            "dosage_limitations": list(dict.fromkeys(dosage_limitations)),
+            "status": "found" if relations else ("none" if complete else "unverified"),
+            "source": snapshot.source, "as_of": snapshot.as_of,
+            "message": ("금기 관계가 발견되었습니다." if relations else
+                        "조회한 DUR 자료에서 병용금기 관계가 발견되지 않았습니다. 안전하다는 의미는 아닙니다."
+                        if complete else "자료 또는 매핑 미확인으로 병용금기를 판정할 수 없습니다.")}
 
-    실제 API 연결 시 이 함수를 해당 응답 명세에 맞춰 수정.
-    """
-    if not isinstance(data, dict):
-        return "API 응답 형식이 올바르지 않아 판정하지 못했습니다."
 
-    # True, False만 판정값으로 인정.
-    # 누락, null, 문자열 등은 '병용금기 없음'으로 처리하지 않음.
-    is_contraindicated = data.get("is_contraindicated")
+def _error_result(items, message):
+    return {"items": items, "medicines": [], "relations": [], "found": False,
+            "complete": False, "issues": [message], "dosage_limitations": [], "status": "error", "source": "미확인",
+            "as_of": "미확인", "message": "병용금기 검사를 완료하지 못했습니다."}
 
-    if not isinstance(is_contraindicated, bool):
-        return (
-            "병용금기 여부를 판정하지 못했습니다. "
-            "약물 조회 결과와 API 응답 형식을 확인해 주세요."
-        )
 
-    if is_contraindicated is False:
-        return (
-            "조회한 데이터에서 두 약물의 병용금기 정보가 "
-            "확인되지 않았습니다. "
-            "이 결과만으로 함께 복용해도 안전하다고 판단할 수는 없습니다."
-        )
+@router.get("", response_class=HTMLResponse)
+async def show_form(request: Request):
+    selected = selected_items(request)
+    result = None
 
-    # 병용금기 사유는 문자열 또는 문자열 목록으로 처리.
-    reasons = data.get("reasons")
+    if "check" in request.query_params:
+        try:
+            checked = _check_item_seqs(selected)
+        except ValueError as exc:
+            result = _error_result(selected, str(exc))
+        else:
+            try:
+                result = await run_in_threadpool(
+                    check_selected_with_api, checked
+                )
+            except (
+                DURMappingUnavailable,
+                DataUnavailable,
+                OSError,
+                ValueError,
+            ) as exc:
+                result = _error_result(checked, str(exc))
 
-    if isinstance(reasons, str):
-        reason_text = reasons.strip()
+    check_url = selection_url(
+        "/compare/contraindications", selected
+    )
+    check_url += ("&" if selected else "?") + "check=1"
 
-    elif isinstance(reasons, list):
-        reason_text = " / ".join(
-            reason.strip()
-            for reason in reasons
-            if isinstance(reason, str) and reason.strip()
-        )
-
-    else:
-        reason_text = ""
-
-    if reason_text:
-        return (
-            "두 약물은 병용금기입니다. "
-            f"사유: {reason_text} "
-            "함께 복용하기 전에 의사 또는 약사에게 확인해 주세요."
-        )
-
-    return (
-        "두 약물은 병용금기입니다. "
-        "API에서 상세 사유를 제공하지 않았습니다. "
-        "함께 복용하기 전에 의사 또는 약사에게 확인해 주세요."
+    return templates.TemplateResponse(
+        request=request,
+        name="contraindications_page.html",
+        context={
+            "active": "compare",
+            "title": "병용금기 검사",
+            "description": "선택한 약품의 병용금기 관계를 확인합니다.",
+            "selected": selected,
+            "result": result,
+            "check_url": check_url,
+            "compare_url": selection_url("/compare", selected),
+            "search_url": selection_url("/", selected),
+            "min_items": MIN_COMPARE_ITEMS,
+            "max_items": MAX_SELECTED_ITEMS,
+        },
     )
 
 
-# 주소로 직접 접속하면 전체 비교 화면으로 이동
-@router.get("")
-async def show_form():
-    return RedirectResponse(url="/compare", status_code=303)
-
-
-# 입력받은 약물을 확인하고 결과 HTML 반환
 @router.post("", response_class=HTMLResponse)
-async def check_contraindications(
-    request: Request,
-    drug1: str = Form(...),
-    drug2: str = Form(...)
-):
-    items = [drug1.strip(), drug2.strip()]
+async def check_contraindications(request: Request):
+    form = await request.form()
+    incoming = form.getlist("item_seq")
 
-    if not all(items):
-        result = "약물 이름을 두 개 모두 입력해 주세요."
-
-    elif not API_URL or API_URL == PLACEHOLDER_API_URL:
-        result = (
-            "API 연결 준비 중입니다. "
-            "아직 병용금기 검사를 수행하지 않았습니다."
-        )
-
-    elif not API_KEY:
-        result = (
-            "API 인증 키가 설정되지 않아 "
-            "검사를 수행하지 못했습니다."
-        )
-
+    try:
+        selected = _check_item_seqs(incoming)
+    except ValueError as exc:
+        selected = [
+            v for v in incoming if isinstance(v, str)
+        ][:MAX_SELECTED_ITEMS]
+        result = _error_result(selected, str(exc))
     else:
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                response = await client.post(
-                    API_URL,
-                    headers={
-                        "Authorization": f"Bearer {API_KEY}"
-                    },
-                    json={
-                        "items": items
-                    }
-                )
-
-                response.raise_for_status()
-                data = response.json()
-
-            # 병용금기 있음 / 없음 / 판정 불가 구분
-            result = parse_api_result(data)
-
-        except httpx.TimeoutException:
-            result = (
-                "API 응답 시간이 초과되어 검사를 완료하지 못했습니다. "
-                "잠시 후 다시 시도해 주세요."
+            result = await run_in_threadpool(
+                check_selected_with_api, selected
             )
+        except (DURMappingUnavailable, DataUnavailable, OSError, ValueError) as exc:
+            result = _error_result(selected, str(exc))
 
-        except httpx.HTTPStatusError as error:
-            result = (
-                "API 오류로 검사를 완료하지 못했습니다. "
-                f"(상태 코드: {error.response.status_code})"
-            )
-
-        except httpx.RequestError:
-            result = "API 연결에 실패하여 검사를 완료하지 못했습니다."
-
-        except ValueError:
-            result = "API 응답을 해석할 수 없어 판정하지 못했습니다."
-
-    # JavaScript가 결과 영역만 가져와 현재 화면에 표시
     return templates.TemplateResponse(
         request=request,
         name="compare/contraindications.html",
-        context={
-            "items": items,
-            "result": result
-        }
+        context={"result": result},
     )
+
+
