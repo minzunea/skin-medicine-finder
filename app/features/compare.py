@@ -13,5 +13,8 @@ def page(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="compare.html",
-        context={"selected": selected, "duplicates_url": selection_url("/compare/duplicates", selected), "search_url": selection_url("/", selected), "active": "compare", "title": "약 비교", "description": "선택한 약의 병용금기와 동일성분 중복을 확인하는 공간입니다."},
+        context={"selected": selected, "duplicates_url": selection_url("/compare/duplicates", selected),
+                    "dur_url": selection_url("/compare/contraindications", selected),
+                    "search_url": selection_url("/", selected), 
+                    "active": "compare", "title": "약 비교", "description": "선택한 약의 병용금기와 동일성분 중복을 확인하는 공간입니다."},
     )
