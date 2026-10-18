@@ -17,7 +17,7 @@ INGREDIENT_ENDPOINT = (
     "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/"
     "getDrugPrdtMcpnDtlInq08"
 )
-TIMEOUT = 10.0
+TIMEOUT = 60.0
 ROWS = 100
 SUCCESS_CODES = {"00", "0", "0000"}
 NO_DATA_CODES = {"03"}
