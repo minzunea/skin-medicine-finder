@@ -25,6 +25,7 @@
       {% for item in results %}
       <li>
         {{ item.label }} · {{ "%.1f"|format(item.prob * 100) }}%
+        {% if item.search_url %}<a href="{{ item.search_url }}">{{ item.label }} 약 찾기</a>{% endif %}
         <progress value="{{ item.prob }}" max="1" style="width: 100%;"></progress>
       </li>
       {% endfor %}
