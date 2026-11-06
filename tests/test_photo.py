@@ -1,4 +1,5 @@
 import asyncio
+import http.client
 import io
 import json
 import struct
@@ -23,14 +24,21 @@ def image_bytes(format="PNG"):
     return data.getvalue()
 
 
-def oversized_pixel_png():
+def mpo_bytes():
+    data = io.BytesIO()
+    first, second = Image.new("RGB", (32, 32), "red"), Image.new("RGB", (32, 32), "blue")
+    first.save(data, format="MPO", save_all=True, append_images=[second])
+    return data.getvalue()
+
+
+def oversized_pixel_png(width=20000, height=10000):
     def chunk(kind, data):
         checksum = zlib.crc32(kind + data) & 0xFFFFFFFF
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", checksum)
 
     return (
         b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", struct.pack(">IIBBBBB", 20000, 10000, 8, 2, 0, 0, 0))
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
         + chunk(b"IDAT", zlib.compress(b""))
         + chunk(b"IEND", b"")
     )
@@ -94,6 +102,24 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("사진 파일을 읽을 수 없습니다", response.text)
         self.classify.assert_not_called()
+
+    async def test_multi_picture_jpeg_is_accepted(self):
+        response = await self.upload(mpo_bytes(), "image/jpeg")
+        self.assertIn("60.0%", response.text)
+        self.assertIn("data:image/jpeg;base64,", response.text)
+
+    async def test_too_many_pixels_rejected_before_decoding(self):
+        response = await self.upload(oversized_pixel_png(8000, 8000))  # 6400만 화소, 파일은 몇 바이트
+        self.assertIn("사진 해상도가 너무 큽니다", response.text)
+        self.classify.assert_not_called()
+
+    async def test_label_mismatch_and_missing_model_show_one_notice(self):
+        self.classify.side_effect = ValueError("mismatch")
+        response = await self.upload(image_bytes())
+        self.assertIn("모델과 labels.json이 맞지 않습니다", response.text)
+        with patch.object(photo, "load_model", return_value=None):
+            response = await self.upload(image_bytes())
+        self.assertEqual(response.text.count("분류 모델을 내려받지 못했습니다"), 1)
 
     async def test_missing_wrong_mime_and_oversized_uploads(self):
         response = await self.client.post("/photo")
@@ -207,27 +233,49 @@ class ModelDownloads(unittest.TestCase):
                 initialize.assert_called_once()
 
     def test_failed_download_cleans_partial_file_and_observes_retry_delay(self):
-        class Response:
-            def __enter__(self):
-                return self
+        # IncompleteRead: 서버가 약속한 길이보다 일찍 연결을 닫음 (OSError가 아님)
+        for error in [OSError("download interrupted"), http.client.IncompleteRead(b"partial", 100)]:
+            class Response:
+                def __enter__(self):
+                    return self
 
-            def __exit__(self, *args):
-                pass
+                def __exit__(self, *args):
+                    pass
 
-            def read(self):
-                raise OSError("download interrupted")
+                def read(self):
+                    raise error
 
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            with (
-                patch.object(photo, "MODEL_DIR", root),
-                patch.object(photo, "_last_download_failure", None),
-                patch.object(photo.urllib.request, "urlopen", return_value=Response()) as fetch,
-            ):
-                photo.download("http://test", root / "model.onnx")
-                photo.download("http://test", root / "model.onnx")
-                fetch.assert_called_once()
-                self.assertEqual(list(root.iterdir()), [])
+            with self.subTest(error=type(error).__name__), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                with (
+                    patch.object(photo, "MODEL_DIR", root),
+                    patch.object(photo, "_last_download_failure", None),
+                    patch.object(photo.urllib.request, "urlopen", return_value=Response()) as fetch,
+                ):
+                    photo.download("http://test", root / "model.onnx")
+                    photo.download("http://test", root / "model.onnx")
+                    fetch.assert_called_once()
+                    self.assertEqual(list(root.iterdir()), [])
+
+
+class Preprocessing(unittest.TestCase):
+    def test_classify_feeds_training_shaped_input(self):
+        fed = {}
+
+        class Session:
+            def get_inputs(self):
+                return [type("Input", (), {"name": "image"})]
+
+            def run(self, outputs, feeds):
+                fed.update(feeds)
+                return [[[0.2, 0.7, 0.1]]]
+
+        with patch.object(photo, "load_model", return_value=(Session(), ["여드름", "습진", "정상 피부"])):
+            photo.classify(Image.new("RGB", (500, 300), (255, 0, 0)))
+        batch = fed["image"]
+        # 학습과 같은 입력: (1, 224, 224, 3) float32, 0~255 그대로(정규화하지 않음)
+        self.assertEqual((batch.shape, str(batch.dtype)), ((1, 224, 224, 3), "float32"))
+        self.assertEqual(float(batch.max()), 255.0)
 
 
 if __name__ == "__main__":
