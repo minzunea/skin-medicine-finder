@@ -1,4 +1,5 @@
 import base64
+import http.client
 import io
 import json
 import tempfile
@@ -51,7 +52,8 @@ def download(url, path):
                 f.write(response.read())
         # 완전히 쓰고 닫은 파일만 모델 경로에 공개합니다.
         tmp_path.replace(path)
-    except OSError:  # 인터넷 연결 없음 등: 앱은 "모델 미설치" 안내를 보여줌
+    # 인터넷 연결 없음, 응답이 중간에 끊김(IncompleteRead는 OSError가 아님) 등: 앱은 "모델 미설치" 안내를 보여줌
+    except (OSError, http.client.HTTPException):
         if tmp_path is not None:
             tmp_path.unlink(missing_ok=True)
         _last_download_failure = time.monotonic()
@@ -65,8 +67,10 @@ IMAGE_SIZE = 224
 TOP_K = 3
 MIN_CONFIDENCE = 0.5
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_PIXELS = 50_000_000  # 압축이 잘 되는 작은 파일이 메모리에서 수백 MB로 풀리는 것을 막음. 5천만 화소 휴대폰 사진까지 허용.
 ALLOWED_TYPES = {"image/jpeg", "image/png"}
-IMAGE_MIME_TYPES = {"JPEG": "image/jpeg", "PNG": "image/png"}
+# MPO: 사진 여러 장을 담은 JPEG(일부 휴대폰). Pillow가 JPEG가 아닌 MPO로 알려 줌.
+IMAGE_MIME_TYPES = {"JPEG": "image/jpeg", "MPO": "image/jpeg", "PNG": "image/png"}
 
 PAGE_CONTEXT = {"active": "photo", "title": "사진 분류", "description": "피부 사진의 분류 후보를 확인하는 공간입니다."}
 
@@ -133,12 +137,16 @@ def predict(request: Request, image: UploadFile | None = File(None)):
         if picture.format not in IMAGE_MIME_TYPES:
             picture.close()
             return render(request, error="JPEG 또는 PNG 사진만 올릴 수 있습니다.")
+        if picture.width * picture.height > MAX_PIXELS:
+            picture.close()
+            return render(request, error="사진 해상도가 너무 큽니다. 5천만 화소 이하의 사진을 올려 주세요.")
         picture.load()
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+    # ValueError: 조작된 PNG(큰 압축 iCCP 등)에서 Pillow가 내는 오류
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
         return render(request, error="사진 파일을 읽을 수 없습니다. 다른 파일을 선택해 주세요.")
 
     if load_model() is None:
-        return render(request, error="분류 모델을 내려받지 못했습니다. 인터넷 연결을 확인한 뒤 잠시 후 다시 시도해 주세요.")
+        return render(request)  # 템플릿 상단이 "모델을 내려받지 못했습니다" 안내를 보여 줌
 
     try:
         results = classify(picture)
