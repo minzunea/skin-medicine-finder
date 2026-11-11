@@ -125,6 +125,100 @@ class DURMappingTests(unittest.TestCase):
         self.assertEqual(rule["left_components"][0]["m_codes"], [])
         self.assertFalse(rule["left_component_mapping_complete"])
         self.assertIn("M 원료코드가 없는 구성성분", rule["left_component_mapping_issue"])
+
+    def test_confirmed_name_alias_matches_compound_component(self):
+        raw = {
+            "source": "DUR fixture",
+            "retrieved_at": "2026-11-11T00:00:00+00:00",
+            "total_count": 1,
+            "items": [{
+                "TYPE_NAME": "병용금기",
+                "DEL_YN": "정상",
+                "INGR_CODE": "D000733",
+                "MIXTURE_INGR_CODE": "D000556",
+                "ORI": "[M000001]초산시프로테론/[M000002]에치닐에스트라디올",
+                "MIXTURE_ORI": "[M000003]에토노게스트렐",
+                "MIX_TYPE": "복합",
+                "MIXTURE_MIX_TYPE": "단일",
+                "INGR_KOR_NAME": "시프로테론",
+                "MIXTURE_INGR_KOR_NAME": "에토노게스트렐",
+                "PROHBT_CONTENT": "테스트 사유",
+                "REMARK": "",
+                "NOTIFICATION_DATE": "20260101",
+                "MIX": "[D000749]Ethinyl Estradiol(에티닐 에스트라디올)",
+                "MIXTURE_MIX": "",
+            }],
+        }
+
+        result = build_mapping(raw)
+        rule = result["compound_rules"][0]
+
+        self.assertTrue(rule["left_component_mapping_complete"])
+        self.assertEqual(
+            rule["left_components"][1]["dur_code"],
+            "D000749",
+        )
+        self.assertEqual(
+            rule["left_components"][1]["m_codes"],
+            ["M000002"],
+        )
+
+    def test_single_ingredient_identifier_mapping_precedes_name_matching(self):
+        raw = {
+            "source": "DUR fixture",
+            "retrieved_at": "2026-11-11T00:00:00+00:00",
+            "total_count": 2,
+            "items": [
+                {
+                    "TYPE_NAME": "병용금기",
+                    "DEL_YN": "정상",
+                    "INGR_CODE": "D001071",
+                    "MIXTURE_INGR_CODE": "D000259",
+                    "ORI": "[M000010]공식 단일성분 표기",
+                    "MIXTURE_ORI": "[M000011]대조 성분",
+                    "MIX_TYPE": "단일",
+                    "MIXTURE_MIX_TYPE": "단일",
+                    "INGR_KOR_NAME": "소포스부비르",
+                    "MIXTURE_INGR_KOR_NAME": "대조 성분",
+                    "PROHBT_CONTENT": "기준 행",
+                    "REMARK": "",
+                    "NOTIFICATION_DATE": "20260101",
+                    "MIX": "",
+                    "MIXTURE_MIX": "",
+                },
+                {
+                    "TYPE_NAME": "병용금기",
+                    "DEL_YN": "정상",
+                    "INGR_CODE": "D000747",
+                    "MIXTURE_INGR_CODE": "D000650",
+                    "ORI": "[M000010]다른 이름 표기/[M000012]복합 구성",
+                    "MIXTURE_ORI": "[M000013]대조 성분",
+                    "MIX_TYPE": "복합",
+                    "MIXTURE_MIX_TYPE": "단일",
+                    "INGR_KOR_NAME": "기본 성분",
+                    "MIXTURE_INGR_KOR_NAME": "대조 성분",
+                    "PROHBT_CONTENT": "복합 행",
+                    "REMARK": "",
+                    "NOTIFICATION_DATE": "20260101",
+                    "MIX": "[D001071]Sofosbuvir(소포스부비르)",
+                    "MIXTURE_MIX": "",
+                },
+            ],
+        }
+
+        result = build_mapping(raw)
+        compound_rule = result["compound_rules"][0]
+
+        self.assertTrue(compound_rule["left_component_mapping_complete"])
+        self.assertEqual(
+            compound_rule["left_components"][1]["dur_code"],
+            "D001071",
+        )
+        self.assertEqual(
+            compound_rule["left_components"][1]["m_codes"],
+            ["M000010"],
+        )
+
     def test_single_source_row_still_builds_m_to_d_mapping(self):
         raw = {
             "source": "DUR fixture",
