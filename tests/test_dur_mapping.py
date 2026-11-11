@@ -16,8 +16,8 @@ class DURMappingTests(unittest.TestCase):
                 "DEL_YN": "정상",
                 "INGR_CODE": "D000001",
                 "MIXTURE_INGR_CODE": "D000003",
-                "ORI": "[M000001][M000002]",
-                "MIXTURE_ORI": "[M000003]",
+                "ORI": "[M000001]기본 성분/[M000002]추가 구성성분",
+                "MIXTURE_ORI": "[M000003]상대 성분",
                 "MIX_TYPE": "복합",
                 "MIXTURE_MIX_TYPE": "단일",
                 "INGR_KOR_NAME": "기본 성분",
@@ -41,6 +41,16 @@ class DURMappingTests(unittest.TestCase):
         self.assertEqual(rule["mix"], "[D000002]추가 구성성분")
         self.assertEqual(rule["mixture_mix"], "")
         self.assertEqual(rule["left_m_codes"], ["M000001", "M000002"])
+        self.assertTrue(rule["left_component_mapping_complete"])
+        self.assertTrue(rule["right_component_mapping_complete"])
+        self.assertEqual(
+            rule["left_components"],
+            [
+                {"dur_code": "D000001", "name": "기본 성분", "ingredient_codes": ["M000001"], "m_codes": ["M000001"], "other_identifiers": []},
+                {"dur_code": "D000002", "name": "추가 구성성분", "ingredient_codes": ["M000002"], "m_codes": ["M000002"], "other_identifiers": []},
+            ],
+        )
+        self.assertEqual(rule["right_components"][0]["m_codes"], ["M000003"])
         self.assertEqual(rule["reason"], "테스트 사유")
         self.assertEqual(rule["conditions"], "테스트 조건")
         self.assertEqual(rule["notification_date"], "20260101")
