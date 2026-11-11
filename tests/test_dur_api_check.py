@@ -148,6 +148,17 @@ class DURAPICheckTests(unittest.TestCase):
                     "right_mix_type": "단일",
                     "left_name": "기본 성분",
                     "right_name": "상대 성분",
+                    "left_component_mapping_complete": True,
+                    "right_component_mapping_complete": True,
+                    "left_component_mapping_issue": None,
+                    "right_component_mapping_issue": None,
+                    "left_components": [
+                        {"dur_code": "D000001", "name": "기본 성분", "ingredient_codes": ["M000001"], "m_codes": ["M000001"], "other_identifiers": []},
+                        {"dur_code": "D000002", "name": "추가 구성성분", "ingredient_codes": ["M000002"], "m_codes": ["M000002"], "other_identifiers": []},
+                    ],
+                    "right_components": [
+                        {"dur_code": "D000003", "name": "상대 성분", "ingredient_codes": ["M000003"], "m_codes": ["M000003"], "other_identifiers": []},
+                    ],
                     "reason": "복합 규칙 테스트 사유",
                     "conditions": "",
                     "notification_date": "20260101",
@@ -260,7 +271,10 @@ class DURAPICheckTests(unittest.TestCase):
 
     def test_ambiguous_compound_mapping_is_not_evaluated(self):
         mapping = self.compound_mapping()
-        mapping["m_to_d"]["M000002"] = ["D000001", "D000002"]
+        # 하나의 M 코드가 서로 다른 구성성분 그룹에 중복 배정된 잘못된 규칙
+        mapping["compound_rules"][0]["left_components"][1]["m_codes"] = [
+            "M000001"
+        ]
 
         drugs = {
             "100": Drug(
