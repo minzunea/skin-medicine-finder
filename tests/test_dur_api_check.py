@@ -260,7 +260,7 @@ class DURAPICheckTests(unittest.TestCase):
 
     def test_ambiguous_compound_mapping_is_not_evaluated(self):
         mapping = self.compound_mapping()
-        mapping["m_to_d"]["M_MIX"] = ["D_MIX", "D_OTHER"]
+        mapping["m_to_d"]["M_MIX"] = ["D_BASE", "D_MIX"]
 
         drugs = {
             "100": Drug(
