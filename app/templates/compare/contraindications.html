@@ -24,6 +24,15 @@
       ({{ relation.codes|join(' / ') }})
       {% if relation.rule_type == 'compound' %}
       <small>복합 성분 조건 · 원천 행 {{ relation.source_row }}</small>
+      {% if relation.compound_components %}
+      <p>복합 구성:
+        왼쪽 (
+        {% for component in relation.compound_components.left %}{{ component.name }}{% if not loop.last %} + {% endif %}{% endfor %}
+        ) ↔ 오른쪽 (
+        {% for component in relation.compound_components.right %}{{ component.name }}{% if not loop.last %} + {% endif %}{% endfor %}
+        )
+      </p>
+      {% endif %}
       {% endif %}
       <p>금기 사유: {{ relation.reason }}</p>
       <p>적용 조건: {{ relation.conditions }}</p>
