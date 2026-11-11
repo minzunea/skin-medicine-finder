@@ -209,6 +209,40 @@ class DURAPICheckTests(unittest.TestCase):
         self.assertEqual(relation["source_row"], 17)
         self.assertEqual(len(relation["drug_pairs"]), 1)
 
+    def test_compound_evaluation_uses_component_groups_not_single_rule_map(self):
+        mapping = self.compound_mapping()
+        # Compound membership must come from component groups built from ORI names.
+        # The single-rule map intentionally contains no entries for these M codes.
+        mapping["m_to_d"] = {}
+        drugs = {
+            "100": Drug(
+                "100",
+                "복합제",
+                (
+                    Ingredient("M000001", "기본 성분"),
+                    Ingredient("M000002", "추가 구성성분"),
+                ),
+                True,
+            ),
+            "200": Drug(
+                "200",
+                "상대 약",
+                (Ingredient("M000003", "상대 성분"),),
+                True,
+            ),
+        }
+
+        result = self.run_check(
+            ["100", "200"],
+            drugs,
+            mapping=mapping,
+        )
+
+        self.assertTrue(result["found"])
+        self.assertEqual(result["compound_coverage"]["evaluable"], 1)
+        self.assertEqual(result["compound_coverage"]["unresolved"], 0)
+        self.assertEqual(result["relations"][0]["rule_type"], "compound")
+
     def test_compound_rule_does_not_match_split_or_missing_constituents(self):
         mapping = self.compound_mapping()
         drugs = {
