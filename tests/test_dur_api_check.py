@@ -1,4 +1,3 @@
-
 """공식 DUR API 기반 병용금기 검사 경로의 회귀 테스트."""
 
 import unittest
@@ -11,7 +10,6 @@ from app.services.dur_api_check import check_selected_with_api
 class DURAPICheckTests(unittest.TestCase):
 
     def setUp(self):
-        # 테스트 전용 고정 DUR 규칙
         self.mapping = {
             "source": "DUR test fixture",
             "retrieved_at": "2026-10-16T00:00:00+00:00",
@@ -61,7 +59,7 @@ class DURAPICheckTests(unittest.TestCase):
             ),
         }
 
-    def run_check(self, selected, drugs, metadata=None):
+    def run_check(self, selected, drugs, metadata=None, mapping=None):
         if metadata is None:
             metadata = {
                 "sample": False,
@@ -71,7 +69,7 @@ class DURAPICheckTests(unittest.TestCase):
         with (
             patch(
                 "app.services.dur_api_check.load_dur_mapping",
-                return_value=self.mapping,
+                return_value=mapping or self.mapping,
             ),
             patch(
                 "app.services.dur_api_check.fetch_selected_drugs",
@@ -81,8 +79,6 @@ class DURAPICheckTests(unittest.TestCase):
             return check_selected_with_api(selected)
 
     def test_known_contraindication_is_found(self):
-        """실제 라우터 사용 경로에서 양성 관계가 발견된다."""
-
         result = self.run_check(
             ["199806500", "200200173"],
             self.drugs,
@@ -94,17 +90,15 @@ class DURAPICheckTests(unittest.TestCase):
         self.assertEqual(len(result["relations"]), 1)
 
         relation = result["relations"][0]
-
         self.assertEqual(
             set(relation["codes"]),
             {"D000762", "D000027"},
         )
         self.assertEqual(relation["reason"], "횡문근융해증")
         self.assertEqual(len(relation["drug_pairs"]), 1)
+        self.assertEqual(relation["rule_type"], "single")
 
     def test_missing_data_is_not_reported_as_safe(self):
-        """자료 미확인 상태에서 금기 없음으로 확정하지 않는다."""
-
         selected = ["199806500", "UNKNOWN"]
 
         result = self.run_check(
@@ -127,10 +121,175 @@ class DURAPICheckTests(unittest.TestCase):
         self.assertEqual(result["relations"], [])
 
         issues = "\n".join(result["issues"])
-
         self.assertIn("UNKNOWN", issues)
         self.assertIn("복합 조건", issues)
         self.assertIn("매핑", issues)
+
+    def compound_mapping(self):
+        return {
+            "source": "DUR compound fixture",
+            "retrieved_at": "2026-11-11T00:00:00+00:00",
+            "source_total_count": 1,
+            "mapping_complete": True,
+            "m_to_d": {
+                "M_BASE": ["D_BASE"],
+                "M_MIX": ["D_MIX"],
+                "M_TARGET": ["D_TARGET"],
+            },
+            "rules": [],
+            "compound_rules": [
+                {
+                    "row": 17,
+                    "left_dur_code": "D_BASE",
+                    "right_dur_code": "D_TARGET",
+                    "left_m_codes": ["M_BASE", "M_MIX"],
+                    "right_m_codes": ["M_TARGET"],
+                    "left_mix_type": "복합",
+                    "right_mix_type": "단일",
+                    "left_name": "기본 성분",
+                    "right_name": "상대 성분",
+                    "reason": "복합 규칙 테스트 사유",
+                    "conditions": "",
+                    "notification_date": "20260101",
+                    "source": "DUR compound fixture",
+                    "mix": "[D_MIX]추가 구성성분",
+                    "mixture_mix": "",
+                }
+            ],
+            "skipped_rows": [],
+        }
+
+    def test_compound_rule_requires_all_constituents_in_one_drug(self):
+        mapping = self.compound_mapping()
+        drugs = {
+            "100": Drug(
+                "100",
+                "복합제",
+                (
+                    Ingredient("M_BASE", "기본 성분"),
+                    Ingredient("M_MIX", "추가 구성성분"),
+                ),
+                True,
+            ),
+            "200": Drug(
+                "200",
+                "상대 약",
+                (Ingredient("M_TARGET", "상대 성분"),),
+                True,
+            ),
+        }
+
+        result = self.run_check(
+            ["100", "200"],
+            drugs,
+            mapping=mapping,
+        )
+
+        self.assertTrue(result["found"])
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["compound_coverage"], {
+            "total": 1,
+            "evaluable": 1,
+            "unresolved": 0,
+        })
+        self.assertEqual(len(result["relations"]), 1)
+        relation = result["relations"][0]
+        self.assertEqual(relation["rule_type"], "compound")
+        self.assertEqual(relation["source_row"], 17)
+        self.assertEqual(len(relation["drug_pairs"]), 1)
+
+    def test_compound_rule_does_not_match_split_or_missing_constituents(self):
+        mapping = self.compound_mapping()
+        drugs = {
+            "100": Drug(
+                "100",
+                "기본 성분만 있는 약",
+                (Ingredient("M_BASE", "기본 성분"),),
+                True,
+            ),
+            "101": Drug(
+                "101",
+                "추가 구성성분만 있는 약",
+                (Ingredient("M_MIX", "추가 구성성분"),),
+                True,
+            ),
+            "200": Drug(
+                "200",
+                "상대 약",
+                (Ingredient("M_TARGET", "상대 성분"),),
+                True,
+            ),
+        }
+
+        result = self.run_check(
+            ["100", "101", "200"],
+            drugs,
+            mapping=mapping,
+        )
+
+        self.assertFalse(result["found"])
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["relations"], [])
+
+    def test_compound_rule_with_incomplete_product_is_not_declared_safe(self):
+        mapping = self.compound_mapping()
+        drugs = {
+            "100": Drug(
+                "100",
+                "일부 성분만 확인된 복합제",
+                (Ingredient("M_BASE", "기본 성분"),),
+                False,
+            ),
+            "200": Drug(
+                "200",
+                "상대 약",
+                (Ingredient("M_TARGET", "상대 성분"),),
+                True,
+            ),
+        }
+
+        result = self.run_check(
+            ["100", "200"],
+            drugs,
+            mapping=mapping,
+        )
+
+        self.assertFalse(result["found"])
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["status"], "unverified")
+
+    def test_ambiguous_compound_mapping_is_not_evaluated(self):
+        mapping = self.compound_mapping()
+        mapping["m_to_d"]["M_MIX"] = ["D_MIX", "D_OTHER"]
+
+        drugs = {
+            "100": Drug(
+                "100",
+                "복합제",
+                (
+                    Ingredient("M_BASE", "기본 성분"),
+                    Ingredient("M_MIX", "추가 구성성분"),
+                ),
+                True,
+            ),
+            "200": Drug(
+                "200",
+                "상대 약",
+                (Ingredient("M_TARGET", "상대 성분"),),
+                True,
+            ),
+        }
+
+        result = self.run_check(
+            ["100", "200"],
+            drugs,
+            mapping=mapping,
+        )
+
+        self.assertFalse(result["found"])
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["compound_coverage"]["unresolved"], 1)
+        self.assertTrue(any("복합 DUR 규칙" in x for x in result["issues"]))
 
 
 if __name__ == "__main__":
