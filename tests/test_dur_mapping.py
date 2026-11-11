@@ -75,7 +75,7 @@ class DURMappingTests(unittest.TestCase):
                 "PROHBT_CONTENT": "테스트 사유",
                 "REMARK": "",
                 "NOTIFICATION_DATE": "20260101",
-                "MIX": "[D001266]카페인무수물",
+                "MIX": "[D001266]에르고타민타르타르산염",
                 "MIXTURE_MIX": "",
             }],
         }
