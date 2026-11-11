@@ -92,7 +92,7 @@ def _compile_compound_side(rule, side, m_to_d):
             )
 
         mapped = {str(code).strip() for code in mapped_codes}
-        if not mapped or not mapped.issubset(required):
+        if len(mapped) != 1 or not mapped.issubset(required):
             return None, (
                 f"{side} 측 M 원료코드 {m_code}의 매핑이 복합 구성과 일치하지 않거나 모호합니다."
             )
