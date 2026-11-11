@@ -107,6 +107,13 @@ def _compile_compound_side(rule, side, m_to_d=None):
         "base_code": dur_code,
         "required_codes": list(candidates),
         "candidate_m_codes": candidates,
+        "components": [
+            {
+                "dur_code": component["dur_code"],
+                "name": str(component.get("name") or component["dur_code"]),
+            }
+            for component in components
+        ],
         "name": str(rule.get(f"{side}_name") or dur_code),
     }, None
 
@@ -502,6 +509,22 @@ def evaluate_api_mapping(selected, drugs, metadata, mapping):
                 ),
                 "rule_type": "compound",
                 "source_row": rule.get("row"),
+                "compound_components": {
+                    "left": [
+                        {
+                            "dur_code": component["dur_code"],
+                            "name": component["name"],
+                        }
+                        for component in left_side["components"]
+                    ],
+                    "right": [
+                        {
+                            "dur_code": component["dur_code"],
+                            "name": component["name"],
+                        }
+                        for component in right_side["components"]
+                    ],
+                },
             },
             matched_pairs,
         )
