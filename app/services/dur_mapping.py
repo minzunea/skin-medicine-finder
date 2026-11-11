@@ -77,20 +77,42 @@ def _match_component_name(ingredient_name, components):
     if len(ingredient) < 2:
         return None, "원료명 표기가 너무 짧아 구성성분을 판별할 수 없습니다."
 
+    normalized_components = [
+        (
+            _normalize_ingredient_name(component["name"]),
+            component["dur_code"],
+        )
+        for component in components
+    ]
+
+    # Exact normalized name must win over substring matches. Otherwise a base
+    # ingredient such as "에르고타민" can be swallowed by a longer component
+    # name such as "에르고타민타르타르산염".
+    exact_codes = sorted({
+        code
+        for component_name, code in normalized_components
+        if component_name == ingredient
+    })
+    if len(exact_codes) == 1:
+        return exact_codes[0], None
+    if len(exact_codes) > 1:
+        return None, (
+            f"ORI 원료명 '{ingredient_name}'이 여러 DUR 구성성분명과 정확히 일치합니다."
+        )
+
     matches = []
-    for component in components:
-        component_name = _normalize_ingredient_name(component["name"])
+    for component_name, code in normalized_components:
         if len(component_name) < 2:
             continue
         if component_name in ingredient or ingredient in component_name:
-            matches.append((len(component_name), component["dur_code"]))
+            matches.append((len(component_name), code))
 
     if not matches:
         return None, (
             f"ORI 원료명 '{ingredient_name}'을 DUR 구성성분명과 연결하지 못했습니다."
         )
 
-    # 이름이 더 구체적인 DUR 성분명을 우선하되, 가장 긴 이름이 겹치면 미확인한다.
+    # Exact match가 없을 때만 유일하게 가장 구체적인 부분 일치를 허용한다.
     longest = max(length for length, _ in matches)
     best_codes = sorted({
         code for length, code in matches if length == longest
