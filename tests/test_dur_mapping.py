@@ -191,7 +191,7 @@ class DURMappingTests(unittest.TestCase):
                     "DEL_YN": "정상",
                     "INGR_CODE": "D000747",
                     "MIXTURE_INGR_CODE": "D000650",
-                    "ORI": "[M000010]다른 이름 표기/[M000012]복합 구성",
+                    "ORI": "[M000010]다른 이름 표기/[M000012]기본 성분",
                     "MIXTURE_ORI": "[M000013]대조 성분",
                     "MIX_TYPE": "복합",
                     "MIXTURE_MIX_TYPE": "단일",
