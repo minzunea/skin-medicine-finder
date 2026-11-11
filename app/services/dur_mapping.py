@@ -13,6 +13,26 @@ IDENTIFIER_PATTERN = re.compile(r"\[([A-Z]\d+)\]")
 IDENTIFIER_ENTRY_PATTERN = re.compile(r"\[([A-Z]\d+)\]\s*([^/\[\]]+)")
 DUR_COMPONENT_PATTERN = re.compile(r"\[(D\d+)\]\s*([^/\[\]]+)")
 
+# DUR API의 실제 규칙 행에서 확인된 한글 표기 차이만 명시적으로 정규화한다.
+# 염/에스터 형태를 일반적으로 제거하거나 추정하는 규칙은 두지 않는다.
+INGREDIENT_NAME_ALIASES = {
+    "소포스부비어": "소포스부비르",
+    "요오딕사놀": "이오딕사놀",
+    "아이오딕사놀": "이오딕사놀",
+    "이오딕산올": "이오딕사놀",
+    "이오버솔": "이오베르솔",
+    "에치닐에스트라디올": "에티닐에스트라디올",
+    "이베사탄": "이르베사르탄",
+    "이르베사탄": "이르베사르탄",
+    "올메사탄메독소밀": "올메사르탄",
+    "올메사르탄메독소밀": "올메사르탄",
+    "올메사탄실렉세틸": "올메사르탄",
+    "로자탄칼륨": "로사르탄",
+    "로사르탄칼륨": "로사르탄",
+    "포타슘로사탄": "로사르탄",
+    "로자르탄칼륨": "로사르탄",
+}
+
 
 def extract_identifiers(value):
     """ORI에 기록된 모든 식별자를 유형별로 보존한다."""
@@ -44,12 +64,52 @@ def extract_identifier_entries(value):
 
 
 def _normalize_ingredient_name(value):
-    """공백·구두점 차이만 제거한다. 동의어나 맞춤법 변환은 하지 않는다."""
+    """공백·구두점 차이만 제거한다."""
     return re.sub(
         r"[^0-9a-z가-힣]",
         "",
         str(value or "").casefold(),
     )
+
+
+def _canonical_ingredient_name(value):
+    normalized = _normalize_ingredient_name(value)
+    return INGREDIENT_NAME_ALIASES.get(normalized, normalized)
+
+
+def _build_single_identifier_d_map(rows):
+    """단일 DUR 성분 행에서 M 코드와 D 코드의 직접 관계를 수집한다."""
+    identifier_to_d = defaultdict(set)
+
+    for packed_row in rows:
+        if not isinstance(packed_row, dict):
+            continue
+        row = packed_row.get("item", packed_row)
+        if not isinstance(row, dict):
+            continue
+        if row.get("TYPE_NAME") != "병용금기" or row.get("DEL_YN") != "정상":
+            continue
+
+        sides = (
+            (
+                row.get("INGR_CODE"),
+                row.get("MIX_TYPE"),
+                row.get("ORI"),
+            ),
+            (
+                row.get("MIXTURE_INGR_CODE"),
+                row.get("MIXTURE_MIX_TYPE"),
+                row.get("MIXTURE_ORI"),
+            ),
+        )
+        for dur_code, mix_type, ori_value in sides:
+            dur_code = str(dur_code or "").strip()
+            if mix_type != "단일" or not dur_code.startswith("D"):
+                continue
+            for m_code in extract_m_codes(ori_value):
+                identifier_to_d[m_code].add(dur_code)
+
+    return identifier_to_d
 
 
 def _extract_dur_components(value):
@@ -73,13 +133,13 @@ def _extract_dur_components(value):
 
 def _match_component_name(ingredient_name, components):
     """ORI 명칭이 DUR 구성성분명에 유일하게 포함되는지 보수적으로 확인한다."""
-    ingredient = _normalize_ingredient_name(ingredient_name)
+    ingredient = _canonical_ingredient_name(ingredient_name)
     if len(ingredient) < 2:
         return None, "원료명 표기가 너무 짧아 구성성분을 판별할 수 없습니다."
 
     normalized_components = [
         (
-            _normalize_ingredient_name(component["name"]),
+            _canonical_ingredient_name(component["name"]),
             component["dur_code"],
         )
         for component in components
@@ -131,6 +191,7 @@ def build_compound_components(
     mix_type,
     mix_value,
     ori_value,
+    identifier_to_d=None,
 ):
     """ORI의 원료 식별자를 기본 DUR 성분과 추가 구성성분으로 분리한다.
 
@@ -185,10 +246,36 @@ def build_compound_components(
         return [], False, "ORI에서 원료 식별자와 명칭을 추출하지 못했습니다."
 
     unmatched = []
+    identifier_to_d = identifier_to_d or {}
+    component_codes = {component["dur_code"] for component in components}
+
     for entry in entries:
-        matched_code, issue = _match_component_name(
-            entry["name"], components
+        matched_code = None
+        issue = None
+        known_codes = (
+            identifier_to_d.get(entry["code"], set())
+            if re.fullmatch(r"M\\d+", entry["code"])
+            else set()
         )
+
+        if known_codes:
+            candidates = set(known_codes) & component_codes
+            if len(candidates) == 1:
+                matched_code = next(iter(candidates))
+            elif len(candidates) > 1:
+                issue = (
+                    f"ORI 식별자 '{entry['code']}'가 여러 DUR 구성성분에 연결됩니다."
+                )
+            else:
+                issue = (
+                    f"ORI 식별자 '{entry['code']}'의 단일 성분 매핑이 "
+                    "현재 규칙의 구성성분과 일치하지 않습니다."
+                )
+        else:
+            matched_code, issue = _match_component_name(
+                entry["name"], components
+            )
+
         if issue:
             unmatched.append(issue)
             continue
@@ -256,6 +343,7 @@ def build_mapping(raw):
         raise ValueError("DUR API 총건수와 저장된 건수가 다릅니다.")
 
     mapping = defaultdict(set)
+    single_identifier_d_map = _build_single_identifier_d_map(rows)
     rules = []
     skipped = []
     compound = []
@@ -342,6 +430,7 @@ def build_mapping(raw):
                     left_mix_type,
                     row.get("MIX"),
                     row.get("ORI"),
+                    single_identifier_d_map,
                 )
             )
             right_components, right_complete, right_issue = (
@@ -351,6 +440,7 @@ def build_mapping(raw):
                     right_mix_type,
                     row.get("MIXTURE_MIX"),
                     row.get("MIXTURE_ORI"),
+                    single_identifier_d_map,
                 )
             )
 
