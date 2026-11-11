@@ -132,7 +132,7 @@ def _extract_dur_components(value):
 
 
 def _match_component_name(ingredient_name, components):
-    """ORI 명칭이 DUR 구성성분명에 유일하게 포함되는지 보수적으로 확인한다."""
+    """ORI 명칭이 DUR 구성성분명에 유일하게 연결되는지 확인한다."""
     ingredient = _canonical_ingredient_name(ingredient_name)
     if len(ingredient) < 2:
         return None, "원료명 표기가 너무 짧아 구성성분을 판별할 수 없습니다."
@@ -195,8 +195,8 @@ def build_compound_components(
 ):
     """ORI의 원료 식별자를 기본 DUR 성분과 추가 구성성분으로 분리한다.
 
-    자동 연결은 원천 문자열의 구성성분명 포함 관계가 유일할 때만 허용한다.
-    동의어 추정이나 코드 번호 유추는 하지 않는다.
+    단일 성분 DUR 행에서 확인된 M-D 직접 관계를 우선 사용하고,
+    관계가 없을 때만 명시적 표기 별칭 및 보수적 이름 매칭을 사용한다.
     """
     dur_code = str(dur_code or "").strip()
     mix_type = str(mix_type or "").strip()
@@ -254,7 +254,7 @@ def build_compound_components(
         issue = None
         known_codes = (
             identifier_to_d.get(entry["code"], set())
-            if re.fullmatch(r"M\\d+", entry["code"])
+            if re.fullmatch(r"M\d+", entry["code"])
             else set()
         )
 
