@@ -10,6 +10,8 @@ OUTPUT_PATH = Path("data/dur/dur_mapping.json")
 
 M_CODE_PATTERN = re.compile(r"\[(M\d+)\]")
 IDENTIFIER_PATTERN = re.compile(r"\[([A-Z]\d+)\]")
+IDENTIFIER_ENTRY_PATTERN = re.compile(r"\[([A-Z]\d+)\]\s*([^/\[\]]+)")
+DUR_COMPONENT_PATTERN = re.compile(r"\[(D\d+)\]\s*([^/\[\]]+)")
 
 
 def extract_identifiers(value):
@@ -21,10 +23,179 @@ def extract_identifiers(value):
 
 
 def extract_m_codes(value):
-    """ORI 필드에서 공통 원료코드(M...)만 추출한다."""
+    """ORI 필드에서 공통 M 원료코드만 추출한다."""
     if not isinstance(value, str):
         return set()
     return set(M_CODE_PATTERN.findall(value))
+
+
+def extract_identifier_entries(value):
+    """ORI에서 식별자와 바로 뒤의 원료명 표기를 함께 추출한다."""
+    if not isinstance(value, str):
+        return []
+
+    entries = []
+    for match in IDENTIFIER_ENTRY_PATTERN.finditer(value):
+        code = match.group(1).strip()
+        name = re.sub(r"\s+", " ", match.group(2)).strip()
+        if code and name:
+            entries.append({"code": code, "name": name})
+    return entries
+
+
+def _normalize_ingredient_name(value):
+    """공백·구두점 차이만 제거한다. 동의어나 맞춤법 변환은 하지 않는다."""
+    return re.sub(
+        r"[^0-9a-z가-힣]",
+        "",
+        str(value or "").casefold(),
+    )
+
+
+def _extract_dur_components(value):
+    """MIX 계열 필드에서 D 코드와 표시명을 추출한다."""
+    if not isinstance(value, str):
+        return []
+
+    components = []
+    for match in DUR_COMPONENT_PATTERN.finditer(value):
+        code = match.group(1).strip()
+        label = re.sub(r"\s+", " ", match.group(2)).strip()
+
+        # MIX 표기는 영문명(한글명) 형태가 많아 괄호 안 한글명을 우선 쓴다.
+        korean = re.search(r"\(([^()]*)\)\s*$", label)
+        name = korean.group(1).strip() if korean else label
+
+        if code and name:
+            components.append({"dur_code": code, "name": name})
+    return components
+
+
+def _match_component_name(ingredient_name, components):
+    """ORI 명칭이 DUR 구성성분명에 유일하게 포함되는지 보수적으로 확인한다."""
+    ingredient = _normalize_ingredient_name(ingredient_name)
+    if len(ingredient) < 2:
+        return None, "원료명 표기가 너무 짧아 구성성분을 판별할 수 없습니다."
+
+    matches = []
+    for component in components:
+        component_name = _normalize_ingredient_name(component["name"])
+        if len(component_name) < 2:
+            continue
+        if component_name in ingredient or ingredient in component_name:
+            matches.append((len(component_name), component["dur_code"]))
+
+    if not matches:
+        return None, (
+            f"ORI 원료명 '{ingredient_name}'을 DUR 구성성분명과 연결하지 못했습니다."
+        )
+
+    # 이름이 더 구체적인 DUR 성분명을 우선하되, 가장 긴 이름이 겹치면 미확인한다.
+    longest = max(length for length, _ in matches)
+    best_codes = sorted({
+        code for length, code in matches if length == longest
+    })
+    if len(best_codes) != 1:
+        return None, (
+            f"ORI 원료명 '{ingredient_name}'이 여러 DUR 구성성분명과 모호하게 일치합니다."
+        )
+
+    return best_codes[0], None
+
+
+def build_compound_components(
+    dur_code,
+    dur_name,
+    mix_type,
+    mix_value,
+    ori_value,
+):
+    """ORI의 원료 식별자를 기본 DUR 성분과 추가 구성성분으로 분리한다.
+
+    자동 연결은 원천 문자열의 구성성분명 포함 관계가 유일할 때만 허용한다.
+    동의어 추정이나 코드 번호 유추는 하지 않는다.
+    """
+    dur_code = str(dur_code or "").strip()
+    mix_type = str(mix_type or "").strip()
+    mix_value = str(mix_value or "").strip()
+
+    if not dur_code.startswith("D") or not str(dur_name or "").strip():
+        return [], False, "기본 DUR 성분코드 또는 성분명이 없습니다."
+
+    components = [{
+        "dur_code": dur_code,
+        "name": str(dur_name).strip(),
+        "ingredient_codes": [],
+    }]
+
+    if mix_type == "단일":
+        if mix_value:
+            return [], False, (
+                "단일 유형인데 복합제 구성 필드가 비어 있지 않습니다."
+            )
+    elif mix_type == "복합":
+        extra_components = _extract_dur_components(mix_value)
+        if not extra_components:
+            return [], False, (
+                "복합 유형이지만 추가 구성성분 D 코드와 명칭을 해석하지 못했습니다."
+            )
+        for extra in extra_components:
+            if extra["dur_code"] == dur_code:
+                return [], False, (
+                    "기본 DUR 성분과 추가 구성성분 코드가 중복됩니다."
+                )
+            if any(
+                component["dur_code"] == extra["dur_code"]
+                for component in components
+            ):
+                continue
+            components.append({
+                **extra,
+                "ingredient_codes": [],
+            })
+    else:
+        return [], False, (
+            "단일/복합 유형 정보가 없거나 예상한 값이 아닙니다."
+        )
+
+    entries = extract_identifier_entries(ori_value)
+    if not entries:
+        return [], False, "ORI에서 원료 식별자와 명칭을 추출하지 못했습니다."
+
+    unmatched = []
+    for entry in entries:
+        matched_code, issue = _match_component_name(
+            entry["name"], components
+        )
+        if issue:
+            unmatched.append(issue)
+            continue
+
+        component = next(
+            c for c in components if c["dur_code"] == matched_code
+        )
+        component["ingredient_codes"].append(entry["code"])
+
+    missing_components = [
+        component["dur_code"]
+        for component in components
+        if not component["ingredient_codes"]
+    ]
+
+    if unmatched:
+        return components, False, " ".join(unmatched)
+    if missing_components:
+        return components, False, (
+            "구성성분에 대응하는 ORI 원료 식별자가 없습니다: "
+            + ", ".join(missing_components)
+        )
+
+    for component in components:
+        component["ingredient_codes"] = sorted(
+            set(component["ingredient_codes"])
+        )
+
+    return components, True, None
 
 
 def has_compound_condition(row):
@@ -51,13 +222,12 @@ def build_mapping(raw):
     skipped = []
     compound = []
 
-    for index, row in enumerate(rows):
-        if not isinstance(row, dict):
+    for index, packed_row in enumerate(rows):
+        if not isinstance(packed_row, dict):
             raise ValueError(f"{index}번째 DUR 항목 형식 오류")
 
         # API 응답의 {"item": {...}} 중첩 구조 해제
-        if "item" in row:
-            row = row["item"]
+        row = packed_row.get("item", packed_row)
 
         if not isinstance(row, dict):
             raise ValueError(
@@ -72,7 +242,6 @@ def build_mapping(raw):
             continue
 
         # 현재 정상 상태만 검사 후보에 포함한다.
-        # 실제 운영 전 DEL_YN의 전체 값과 의미를 검증해야 한다.
         if row.get("DEL_YN") != "정상":
             skipped.append({
                 "row": index,
@@ -108,15 +277,43 @@ def build_mapping(raw):
         left_mix_type = str(row.get("MIX_TYPE") or "").strip()
         right_mix_type = str(row.get("MIXTURE_MIX_TYPE") or "").strip()
 
-        # 복합 조건 규칙은 단일 규칙으로 오인하지 않도록
-        # 유형/구성성분/금기 원문을 모두 보존한다.
+        # 복합 조건 규칙은 ORI 원료명으로 DUR 구성성분별 코드를 분리한다.
         if has_compound_condition(row):
+            left_components, left_complete, left_issue = (
+                build_compound_components(
+                    left_d,
+                    row.get("INGR_KOR_NAME"),
+                    left_mix_type,
+                    row.get("MIX"),
+                    row.get("ORI"),
+                )
+            )
+            right_components, right_complete, right_issue = (
+                build_compound_components(
+                    right_d,
+                    row.get("MIXTURE_INGR_KOR_NAME"),
+                    right_mix_type,
+                    row.get("MIXTURE_MIX"),
+                    row.get("MIXTURE_ORI"),
+                )
+            )
+
             compound.append({
                 "row": index,
                 "left_dur_code": left_d,
                 "right_dur_code": right_d,
                 "left_m_codes": sorted(left_m),
                 "right_m_codes": sorted(right_m),
+                "left_ingredient_codes": extract_identifiers(row.get("ORI")),
+                "right_ingredient_codes": extract_identifiers(
+                    row.get("MIXTURE_ORI")
+                ),
+                "left_components": left_components,
+                "right_components": right_components,
+                "left_component_mapping_complete": left_complete,
+                "right_component_mapping_complete": right_complete,
+                "left_component_mapping_issue": left_issue,
+                "right_component_mapping_issue": right_issue,
                 "left_mix_type": left_mix_type,
                 "right_mix_type": right_mix_type,
                 "left_name": row.get("INGR_KOR_NAME") or "",
@@ -192,11 +389,28 @@ def main():
         encoding="utf-8",
     )
 
+    left_ok = sum(
+        bool(rule.get("left_component_mapping_complete"))
+        for rule in result["compound_rules"]
+    )
+    right_ok = sum(
+        bool(rule.get("right_component_mapping_complete"))
+        for rule in result["compound_rules"]
+    )
+    both_ok = sum(
+        bool(rule.get("left_component_mapping_complete"))
+        and bool(rule.get("right_component_mapping_complete"))
+        for rule in result["compound_rules"]
+    )
+
     print("DUR 매핑 자료 생성 완료")
     print("원본 항목:", result["source_total_count"])
     print("M 코드 수:", len(result["m_to_d"]))
     print("단일 성분 규칙:", len(result["rules"]))
-    print("복합 조건 보류:", len(result["compound_rules"]))
+    print("복합 조건 규칙:", len(result["compound_rules"]))
+    print("복합 왼쪽 구성요소 매핑:", left_ok)
+    print("복합 오른쪽 구성요소 매핑:", right_ok)
+    print("복합 양쪽 매핑 완료:", both_ok)
     print("미사용/미확인 항목:", len(result["skipped_rows"]))
     print("다중 D 코드 매핑:", len(result["ambiguous_mappings"]))
 
