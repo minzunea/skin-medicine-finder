@@ -191,8 +191,24 @@ def build_compound_components(
         )
 
     for component in components:
-        component["ingredient_codes"] = sorted(
-            set(component["ingredient_codes"])
+        all_codes = sorted(set(component["ingredient_codes"]))
+        component["ingredient_codes"] = all_codes
+        component["m_codes"] = [
+            code for code in all_codes if re.fullmatch(r"M\d+", code)
+        ]
+        component["other_identifiers"] = [
+            code for code in all_codes if not re.fullmatch(r"M\d+", code)
+        ]
+
+    missing_m_components = [
+        component["dur_code"]
+        for component in components
+        if not component["m_codes"]
+    ]
+    if missing_m_components:
+        return components, False, (
+            "제품 성분 API에서 대조할 M 원료코드가 없는 구성성분: "
+            + ", ".join(missing_m_components)
         )
 
     return components, True, None
@@ -255,30 +271,48 @@ def build_mapping(raw):
 
         left_m = extract_m_codes(row.get("ORI"))
         right_m = extract_m_codes(row.get("MIXTURE_ORI"))
+        left_identifiers = extract_identifiers(row.get("ORI"))
+        right_identifiers = extract_identifiers(row.get("MIXTURE_ORI"))
 
-        if (
-            not left_d.startswith("D")
-            or not right_d.startswith("D")
-            or not left_m
-            or not right_m
-        ):
+        if not left_d.startswith("D") or not right_d.startswith("D"):
             skipped.append({
                 "row": index,
-                "reason": "DUR 코드 또는 M 원료코드 미확인",
+                "reason": "DUR 성분코드 미확인",
                 "left_dur_code": left_d,
                 "right_dur_code": right_d,
-                "left_identifiers": extract_identifiers(row.get("ORI")),
-                "right_identifiers": extract_identifiers(
-                    row.get("MIXTURE_ORI")
-                ),
+                "left_identifiers": left_identifiers,
+                "right_identifiers": right_identifiers,
             })
             continue
 
         left_mix_type = str(row.get("MIX_TYPE") or "").strip()
         right_mix_type = str(row.get("MIXTURE_MIX_TYPE") or "").strip()
+        is_compound = has_compound_condition(row)
+
+        if is_compound and (not left_identifiers or not right_identifiers):
+            skipped.append({
+                "row": index,
+                "reason": "복합 DUR 구성성분 식별자 미확인",
+                "left_dur_code": left_d,
+                "right_dur_code": right_d,
+                "left_identifiers": left_identifiers,
+                "right_identifiers": right_identifiers,
+            })
+            continue
+
+        if not is_compound and (not left_m or not right_m):
+            skipped.append({
+                "row": index,
+                "reason": "DUR 코드 또는 M 원료코드 미확인",
+                "left_dur_code": left_d,
+                "right_dur_code": right_d,
+                "left_identifiers": left_identifiers,
+                "right_identifiers": right_identifiers,
+            })
+            continue
 
         # 복합 조건 규칙은 ORI 원료명으로 DUR 구성성분별 코드를 분리한다.
-        if has_compound_condition(row):
+        if is_compound:
             left_components, left_complete, left_issue = (
                 build_compound_components(
                     left_d,
@@ -304,10 +338,8 @@ def build_mapping(raw):
                 "right_dur_code": right_d,
                 "left_m_codes": sorted(left_m),
                 "right_m_codes": sorted(right_m),
-                "left_ingredient_codes": extract_identifiers(row.get("ORI")),
-                "right_ingredient_codes": extract_identifiers(
-                    row.get("MIXTURE_ORI")
-                ),
+                "left_ingredient_codes": left_identifiers,
+                "right_ingredient_codes": right_identifiers,
                 "left_components": left_components,
                 "right_components": right_components,
                 "left_component_mapping_complete": left_complete,
