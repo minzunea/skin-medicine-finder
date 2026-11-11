@@ -40,17 +40,18 @@ class DURMappingTests(unittest.TestCase):
         self.assertEqual(rule["right_mix_type"], "단일")
         self.assertEqual(rule["mix"], "[D000002]추가 구성성분")
         self.assertEqual(rule["mixture_mix"], "")
-        self.assertEqual(rule["left_m_codes"], ["M000001", "M000002"])
+        self.assertEqual(rule["left_m_codes"], ["M000001", "M000002", "M000003"])
         self.assertTrue(rule["left_component_mapping_complete"])
         self.assertTrue(rule["right_component_mapping_complete"])
         self.assertEqual(
             rule["left_components"],
             [
-                {"dur_code": "D000001", "name": "기본 성분", "ingredient_codes": ["M000001"], "m_codes": ["M000001"], "other_identifiers": []},
-                {"dur_code": "D000002", "name": "추가 구성성분", "ingredient_codes": ["M000002"], "m_codes": ["M000002"], "other_identifiers": []},
+                {"dur_code": "D000747", "name": "에르고타민", "ingredient_codes": ["M000001", "M000002"], "m_codes": ["M000001", "M000002"], "other_identifiers": []},
+                {"dur_code": "D001266", "name": "카페인무수물", "ingredient_codes": ["M000003"], "m_codes": ["M000003"], "other_identifiers": []},
             ],
         )
-        self.assertEqual(rule["right_components"][0]["m_codes"], ["M000003"])
+        self.assertEqual(rule["right_components"][0]["dur_code"], "D000650")
+        self.assertEqual(rule["right_components"][0]["m_codes"], ["M000004", "M000005"])
         self.assertEqual(rule["reason"], "테스트 사유")
         self.assertEqual(rule["conditions"], "테스트 조건")
         self.assertEqual(rule["notification_date"], "20260101")
