@@ -465,6 +465,7 @@ def main():
     print("복합 왼쪽 구성요소 매핑:", left_ok)
     print("복합 오른쪽 구성요소 매핑:", right_ok)
     print("복합 양쪽 매핑 완료:", both_ok)
+    print("복합 미해결:", len(result["compound_rules"]) - both_ok)
     print("미사용/미확인 항목:", len(result["skipped_rows"]))
     print("다중 D 코드 매핑:", len(result["ambiguous_mappings"]))
 
