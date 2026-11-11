@@ -38,7 +38,7 @@ class DURMappingTests(unittest.TestCase):
 
         self.assertEqual(rule["left_mix_type"], "복합")
         self.assertEqual(rule["right_mix_type"], "단일")
-        self.assertEqual(rule["mix"], "[D000002]추가 구성성분")
+        self.assertEqual(rule["mix"], "[D001266]Anhydrous Caffeine(카페인무수물)")
         self.assertEqual(rule["mixture_mix"], "")
         self.assertEqual(rule["left_m_codes"], ["M000001", "M000002", "M000003"])
         self.assertTrue(rule["left_component_mapping_complete"])
