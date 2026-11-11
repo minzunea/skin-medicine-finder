@@ -122,7 +122,7 @@ class DURAPICheckTests(unittest.TestCase):
 
         issues = "\n".join(result["issues"])
         self.assertIn("UNKNOWN", issues)
-        self.assertIn("복합 조건", issues)
+        self.assertIn("복합 DUR 규칙", issues)
         self.assertIn("매핑", issues)
 
     def compound_mapping(self):
@@ -132,18 +132,18 @@ class DURAPICheckTests(unittest.TestCase):
             "source_total_count": 1,
             "mapping_complete": True,
             "m_to_d": {
-                "M_BASE": ["D_BASE"],
-                "M_MIX": ["D_MIX"],
-                "M_TARGET": ["D_TARGET"],
+                "M000001": ["D000001"],
+                "M000002": ["D000002"],
+                "M000003": ["D000003"],
             },
             "rules": [],
             "compound_rules": [
                 {
                     "row": 17,
-                    "left_dur_code": "D_BASE",
-                    "right_dur_code": "D_TARGET",
-                    "left_m_codes": ["M_BASE", "M_MIX"],
-                    "right_m_codes": ["M_TARGET"],
+                    "left_dur_code": "D000001",
+                    "right_dur_code": "D000003",
+                    "left_m_codes": ["M000001", "M000002"],
+                    "right_m_codes": ["M000003"],
                     "left_mix_type": "복합",
                     "right_mix_type": "단일",
                     "left_name": "기본 성분",
@@ -152,7 +152,7 @@ class DURAPICheckTests(unittest.TestCase):
                     "conditions": "",
                     "notification_date": "20260101",
                     "source": "DUR compound fixture",
-                    "mix": "[D_MIX]추가 구성성분",
+                    "mix": "[D000002]추가 구성성분",
                     "mixture_mix": "",
                 }
             ],
@@ -166,15 +166,15 @@ class DURAPICheckTests(unittest.TestCase):
                 "100",
                 "복합제",
                 (
-                    Ingredient("M_BASE", "기본 성분"),
-                    Ingredient("M_MIX", "추가 구성성분"),
+                    Ingredient("M000001", "기본 성분"),
+                    Ingredient("M000002", "추가 구성성분"),
                 ),
                 True,
             ),
             "200": Drug(
                 "200",
                 "상대 약",
-                (Ingredient("M_TARGET", "상대 성분"),),
+                (Ingredient("M000003", "상대 성분"),),
                 True,
             ),
         }
@@ -204,19 +204,19 @@ class DURAPICheckTests(unittest.TestCase):
             "100": Drug(
                 "100",
                 "기본 성분만 있는 약",
-                (Ingredient("M_BASE", "기본 성분"),),
+                (Ingredient("M000001", "기본 성분"),),
                 True,
             ),
             "101": Drug(
                 "101",
                 "추가 구성성분만 있는 약",
-                (Ingredient("M_MIX", "추가 구성성분"),),
+                (Ingredient("M000002", "추가 구성성분"),),
                 True,
             ),
             "200": Drug(
                 "200",
                 "상대 약",
-                (Ingredient("M_TARGET", "상대 성분"),),
+                (Ingredient("M000003", "상대 성분"),),
                 True,
             ),
         }
@@ -237,13 +237,13 @@ class DURAPICheckTests(unittest.TestCase):
             "100": Drug(
                 "100",
                 "일부 성분만 확인된 복합제",
-                (Ingredient("M_BASE", "기본 성분"),),
+                (Ingredient("M000001", "기본 성분"),),
                 False,
             ),
             "200": Drug(
                 "200",
                 "상대 약",
-                (Ingredient("M_TARGET", "상대 성분"),),
+                (Ingredient("M000003", "상대 성분"),),
                 True,
             ),
         }
@@ -260,22 +260,22 @@ class DURAPICheckTests(unittest.TestCase):
 
     def test_ambiguous_compound_mapping_is_not_evaluated(self):
         mapping = self.compound_mapping()
-        mapping["m_to_d"]["M_MIX"] = ["D_BASE", "D_MIX"]
+        mapping["m_to_d"]["M000002"] = ["D000001", "D000002"]
 
         drugs = {
             "100": Drug(
                 "100",
                 "복합제",
                 (
-                    Ingredient("M_BASE", "기본 성분"),
-                    Ingredient("M_MIX", "추가 구성성분"),
+                    Ingredient("M000001", "기본 성분"),
+                    Ingredient("M000002", "추가 구성성분"),
                 ),
                 True,
             ),
             "200": Drug(
                 "200",
                 "상대 약",
-                (Ingredient("M_TARGET", "상대 성분"),),
+                (Ingredient("M000003", "상대 성분"),),
                 True,
             ),
         }
