@@ -7,12 +7,24 @@
      <strong>검사 완료:</strong> {{ '예' if result.complete else '아니요' }}</p>
   <p><small>자료 출처: {{ result.source }} · 기준일: {{ result.as_of }}</small></p>
 
+  {% if result.compound_coverage %}
+  <p>
+    <strong>복합 규칙 적용 현황:</strong>
+    전체 {{ result.compound_coverage.total }}건 중
+    판정 가능 {{ result.compound_coverage.evaluable }}건,
+    미확인 {{ result.compound_coverage.unresolved }}건
+  </p>
+  {% endif %}
+
   {% if result.relations %}
   <ul>
     {% for relation in result.relations %}
     <li>
       <strong>{{ relation.ingredient_names|join(' ↔ ') }}</strong>
       ({{ relation.codes|join(' / ') }})
+      {% if relation.rule_type == 'compound' %}
+      <small>복합 성분 조건 · 원천 행 {{ relation.source_row }}</small>
+      {% endif %}
       <p>금기 사유: {{ relation.reason }}</p>
       <p>적용 조건: {{ relation.conditions }}</p>
       <p>관련 약품 조합:</p>
