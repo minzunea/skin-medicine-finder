@@ -56,6 +56,38 @@ class DURMappingTests(unittest.TestCase):
         self.assertEqual(rule["conditions"], "테스트 조건")
         self.assertEqual(rule["notification_date"], "20260101")
 
+    def test_a_identifier_is_preserved_but_not_used_as_runtime_m_code(self):
+        raw = {
+            "source": "DUR fixture",
+            "retrieved_at": "2026-11-11T00:00:00+00:00",
+            "total_count": 1,
+            "items": [{
+                "TYPE_NAME": "병용금기",
+                "DEL_YN": "정상",
+                "INGR_CODE": "D000747",
+                "MIXTURE_INGR_CODE": "D000650",
+                "ORI": "[A000001]에르고타민/[M000002]카페인무수물",
+                "MIXTURE_ORI": "[M000003]수마트립탄",
+                "MIX_TYPE": "복합",
+                "MIXTURE_MIX_TYPE": "단일",
+                "INGR_KOR_NAME": "에르고타민",
+                "MIXTURE_INGR_KOR_NAME": "수마트립탄",
+                "PROHBT_CONTENT": "테스트 사유",
+                "REMARK": "",
+                "NOTIFICATION_DATE": "20260101",
+                "MIX": "[D001266]Caffeine(카페인무수물)",
+                "MIXTURE_MIX": "",
+            }],
+        }
+
+        result = build_mapping(raw)
+        rule = result["compound_rules"][0]
+
+        self.assertEqual(rule["left_components"][0]["ingredient_codes"], ["A000001"])
+        self.assertEqual(rule["left_components"][0]["other_identifiers"], ["A000001"])
+        self.assertEqual(rule["left_components"][0]["m_codes"], [])
+        self.assertFalse(rule["left_component_mapping_complete"])
+        self.assertIn("M 원료코드가 없는 구성성분", rule["left_component_mapping_issue"])
     def test_single_source_row_still_builds_m_to_d_mapping(self):
         raw = {
             "source": "DUR fixture",
