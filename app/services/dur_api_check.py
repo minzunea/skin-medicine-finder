@@ -43,85 +43,78 @@ def _has_distinct_assignment(candidate_map):
     return bool(ordered) and assign(0, set())
 
 
-def _compile_compound_side(rule, side, m_to_d):
-    """복합 규칙 한쪽의 실제 구성성분과 M 코드 대조표를 검증한다.
+def _compile_compound_side(rule, side, m_to_d=None):
+    """분리된 DUR 구성성분별 M 원료코드 그룹을 검사 가능한 형태로 만든다.
 
-    mix_type이 명시되고, 복합 측의 추가 DUR 코드가 해석되며,
-    해당 측에 수록된 모든 M 코드가 요구 구성성분에 매핑되는 경우만
-    자동 판정 가능한 조건으로 인정한다.
+    한 구성성분에 대응하는 여러 M 코드는 대체 후보(OR)로 취급한다.
+    서로 다른 DUR 구성성분은 모두 확인되어야 한다(AND).
     """
     dur_code = str(rule.get(f"{side}_dur_code") or "").strip()
-    m_codes = rule.get(f"{side}_m_codes")
-    mix_key = "mix" if side == "left" else "mixture_mix"
-    mix_type = str(rule.get(f"{side}_mix_type") or "").strip()
-    mix_value = str(rule.get(mix_key) or "").strip()
+    components = rule.get(f"{side}_components")
+    complete_key = f"{side}_component_mapping_complete"
+    issue_key = f"{side}_component_mapping_issue"
 
     if not dur_code.startswith("D"):
         return None, f"{side} 측 DUR 성분코드가 올바르지 않습니다."
-    if not isinstance(m_codes, list) or not m_codes:
-        return None, f"{side} 측 M 원료코드가 없습니다."
 
-    if mix_type == "단일":
-        if mix_value:
+    if rule.get(complete_key) is not True:
+        detail = str(rule.get(issue_key) or "").strip()
+        return None, (
+            f"{side} 측 구성성분 코드 매핑이 불완전합니다."
+            + (f" {detail}" if detail else "")
+        )
+
+    if not isinstance(components, list) or not components:
+        return None, f"{side} 측 구성성분별 코드 그룹이 없습니다."
+
+    candidates = {}
+    for component in components:
+        if not isinstance(component, dict):
+            return None, f"{side} 측 구성성분 자료 형식이 올바르지 않습니다."
+
+        component_code = str(component.get("dur_code") or "").strip()
+        m_codes = component.get("m_codes")
+
+        if not component_code.startswith("D"):
+            return None, f"{side} 측 구성성분 DUR 코드가 올바르지 않습니다."
+        if component_code in candidates:
+            return None, f"{side} 측 구성성분 DUR 코드가 중복됩니다."
+        if not isinstance(m_codes, list) or not m_codes:
             return None, (
-                f"{side} 측 유형은 단일이지만 복합제 구성 필드가 함께 존재합니다."
-            )
-        required_codes = [dur_code]
-    elif mix_type == "복합":
-        mixture_codes = _extract_dur_codes(mix_value)
-        if not mixture_codes:
-            return None, (
-                f"{side} 측 유형은 복합이지만 추가 구성성분 코드를 해석하지 못했습니다."
-            )
-        required_codes = list(dict.fromkeys([dur_code, *mixture_codes]))
-    else:
-        return None, f"{side} 측 단일/복합 유형 정보가 없거나 예상과 다릅니다."
-
-    required = set(required_codes)
-    candidates = {code: set() for code in required_codes}
-
-    for raw_m_code in m_codes:
-        m_code = str(raw_m_code or "").strip()
-        if not m_code:
-            return None, f"{side} 측에 빈 M 원료코드가 있습니다."
-
-        mapped_codes = m_to_d.get(m_code)
-        if not isinstance(mapped_codes, list) or not mapped_codes:
-            return None, (
-                f"{side} 측 M 원료코드 {m_code}의 DUR 매핑을 확인할 수 없습니다."
+                f"{side} 측 구성성분 {component_code}의 M 원료코드가 없습니다."
             )
 
-        mapped = {str(code).strip() for code in mapped_codes}
-        if len(mapped) != 1 or not mapped.issubset(required):
-            return None, (
-                f"{side} 측 M 원료코드 {m_code}의 매핑이 복합 구성과 일치하지 않거나 모호합니다."
-            )
+        code_set = {
+            str(code or "").strip()
+            for code in m_codes
+            if str(code or "").strip()
+        }
+        if len(code_set) != len(m_codes):
+            return None, f"{side} 측 구성성분 {component_code}의 M 코드가 중복되거나 비어 있습니다."
 
-        for code in mapped:
-            candidates[code].add(m_code)
+        candidates[component_code] = code_set
 
-    if any(not candidates[code] for code in required_codes):
-        return None, f"{side} 측 복합 구성성분 중 M 원료코드 매핑이 빠진 항목이 있습니다."
+    if dur_code not in candidates:
+        return None, f"{side} 측 기본 DUR 성분 {dur_code}의 코드 그룹이 없습니다."
 
     if not _has_distinct_assignment(candidates):
         return None, (
-            f"{side} 측 복합 구성성분을 서로 다른 M 원료코드로 구분할 수 없습니다."
+            f"{side} 측 서로 다른 DUR 구성성분을 M 원료코드로 구분할 수 없습니다."
         )
 
     return {
         "side": side,
         "base_code": dur_code,
-        "required_codes": required_codes,
+        "required_codes": list(candidates),
         "candidate_m_codes": candidates,
         "name": str(rule.get(f"{side}_name") or dur_code),
-        "mix_value": mix_value,
     }, None
 
 
 def _matches_compound_side(compiled_side, drug):
     """한 품목 안에 복합 측의 모든 구성성분이 함께 있는지 3값으로 평가한다.
 
-    True: 구성성분별로 서로 다른 원료코드가 모두 확인됨
+    True: 각 구성성분 그룹에서 하나 이상의 M 코드가 확인됨
     False: 품목 성분 전체를 확인했으며 조건이 성립하지 않음
     None: 품목 성분 또는 규칙 매핑이 불완전함
     """
@@ -425,6 +418,7 @@ def evaluate_api_mapping(selected, drugs, metadata, mapping):
     # 2. 복합 성분 규칙
     compound_evaluable = 0
     compound_unresolved = 0
+    compound_unresolved_reasons = defaultdict(int)
 
     for rule in mapping["compound_rules"]:
         left_side, left_issue = _compile_compound_side(
@@ -436,6 +430,10 @@ def evaluate_api_mapping(selected, drugs, metadata, mapping):
 
         if left_side is None or right_side is None:
             compound_unresolved += 1
+            if left_issue:
+                compound_unresolved_reasons[left_issue] += 1
+            if right_issue:
+                compound_unresolved_reasons[right_issue] += 1
             continue
 
         compound_evaluable += 1
@@ -510,9 +508,16 @@ def evaluate_api_mapping(selected, drugs, metadata, mapping):
 
     if compound_unresolved:
         issues.append(
-            f"복합 DUR 규칙 {compound_unresolved}건은 단일/복합 유형 또는 "
-            "M 원료코드 매핑이 불충분해 자동 판정할 수 없습니다."
+            f"복합 DUR 규칙 {compound_unresolved}건은 구성성분별 코드 매핑이 "
+            "불충분해 자동 판정할 수 없습니다."
         )
+        for reason, count in sorted(
+            compound_unresolved_reasons.items(),
+            key=lambda item: (-item[1], item[0]),
+        )[:5]:
+            issues.append(
+                f"복합 규칙 미해결 원인 {count}회: {reason}"
+            )
 
     relations = []
 
