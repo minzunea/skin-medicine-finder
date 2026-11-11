@@ -1,4 +1,3 @@
-
 """공식 DUR 성분정보 API의 M 원료코드와 D 성분코드 매핑."""
 
 import json
@@ -106,7 +105,11 @@ def build_mapping(raw):
             })
             continue
 
-        # 복합 조건 규칙은 따로 보관하고, 단일 규칙으로 판정하지 않는다.
+        left_mix_type = str(row.get("MIX_TYPE") or "").strip()
+        right_mix_type = str(row.get("MIXTURE_MIX_TYPE") or "").strip()
+
+        # 복합 조건 규칙은 단일 규칙으로 오인하지 않도록
+        # 유형/구성성분/금기 원문을 모두 보존한다.
         if has_compound_condition(row):
             compound.append({
                 "row": index,
@@ -114,8 +117,16 @@ def build_mapping(raw):
                 "right_dur_code": right_d,
                 "left_m_codes": sorted(left_m),
                 "right_m_codes": sorted(right_m),
-                "mix": row.get("MIX"),
-                "mixture_mix": row.get("MIXTURE_MIX"),
+                "left_mix_type": left_mix_type,
+                "right_mix_type": right_mix_type,
+                "left_name": row.get("INGR_KOR_NAME") or "",
+                "right_name": row.get("MIXTURE_INGR_KOR_NAME") or "",
+                "reason": row.get("PROHBT_CONTENT") or "",
+                "conditions": row.get("REMARK") or "",
+                "notification_date": row.get("NOTIFICATION_DATE") or "",
+                "source": raw.get("source") or "식약처 DUR 성분정보 API",
+                "mix": row.get("MIX") or "",
+                "mixture_mix": row.get("MIXTURE_MIX") or "",
             })
             continue
 
