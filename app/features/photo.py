@@ -75,7 +75,7 @@ IMAGE_MIME_TYPES = {"JPEG": "image/jpeg", "PNG": "image/png"}
 PAGE_CONTEXT = {"active": "photo", "title": "사진 분류", "description": "피부 사진의 분류 후보를 확인하는 공간입니다."}
 
 # PR #10의 검색어 연결을 사용한다. 정상 피부에는 검색을 연결하지 않는다.
-SEARCH_TERMS = {"acne": "여드름", "eczema_dermatitis": "습진", "insect_bite": "벌레", "urticaria": "두드러기"}
+SEARCH_TERMS = {"acne": "여드름", "eczema_dermatitis": "습진", "insect_bite": "벌레", "urticaria": "두드러기", "urticaria_insect_bite": "두드러기"}
 PHOTO_RESULT_LIMIT = 5
 DRUG_CACHE_SECONDS = 7 * 24 * 60 * 60
 _drug_cache = {}
@@ -159,7 +159,7 @@ def load_model():
             if MODEL_PATH.exists() and LABELS_PATH.exists():
                 info = json.loads(LABELS_PATH.read_text(encoding="utf-8"))
                 labels = [
-                    {"id": name, "label": info["korean"].get(name, name)}
+                    {"cls": name, "label": info["korean"].get(name, name)}
                     for name in info["class_names"]
                 ]
                 session = ort.InferenceSession(str(MODEL_PATH), providers=["CPUExecutionProvider"])
@@ -222,7 +222,7 @@ def predict(request: Request, image: UploadFile | None = File(None)):
         return render(request, error="모델과 labels.json이 맞지 않습니다. 같은 버전의 두 파일을 함께 넣어 주세요.")
     preview = f"data:{IMAGE_MIME_TYPES[picture.format]};base64,{base64.b64encode(data).decode()}"
     uncertain = results[0]["prob"] < MIN_CONFIDENCE
-    related = None if uncertain else related_drugs(results[0].get("id"))
+    related = None if uncertain else related_drugs(results[0].get("cls"))
     return render(
         request,
         results=results,

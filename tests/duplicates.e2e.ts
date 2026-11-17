@@ -2,8 +2,7 @@ import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 
 async function openComparison(app, screen) {
-  await app.open('/compare');
-  await screen.getByRole('link', '동일성분 비교 열기').tap();
+  await app.open('/compare/duplicates');
   await expect(screen.getByRole('heading', '동일성분 중복 확인')).toBeVisible();
   await expect(screen.getByText('샘플 모드', { exact: true })).toBeVisible();
 }
