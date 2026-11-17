@@ -57,12 +57,12 @@ def api_key():
     return os.getenv("MFDS_API_KEY")
 
 
-def request_items(*params):
+def request_items(*params, page=1):
     """e약은요 목록을 조회해 (품목 목록, 총건수)를 반환함."""
     # 복호 후 재인코딩: Decoding/Encoding 키 모두 동작
     service_key = quote(unquote(api_key() or ""), safe="")
     query = "&".join(
-        (f"serviceKey={service_key}", "type=json", f"numOfRows={MAX_RESULTS}", "pageNo=1") + params
+        (f"serviceKey={service_key}", "type=json", f"numOfRows={MAX_RESULTS}", f"pageNo={page}") + params
     )
     response = httpx.get(f"{API_URL}?{query}", timeout=TIMEOUT)
     response.raise_for_status()
@@ -171,6 +171,10 @@ def page(request: Request):
     selected = selected_items(request)[:MAX_SELECTED_ITEMS]
     # 검색어·기준 파싱 (모르는 기준은 이름으로)
     query = request.query_params.get("q", "").strip()
+    try:
+        page_number = max(1, min(int(request.query_params.get("page", "1")), 10000))
+    except ValueError:
+        page_number = 1
     by = request.query_params.get("by", "name")
     if by not in SEARCH_FIELDS:
         by = "name"
@@ -188,6 +192,9 @@ def page(request: Request):
         "matches": [],
         "total": 0,
         "error": None,
+        "page_number": page_number,
+        "prev_url": None,
+        "next_url": None,
     }
 
     # q만 있고 비었으면 오류, 아예 없으면 첫 화면
@@ -200,9 +207,10 @@ def page(request: Request):
     try:
         field = SEARCH_FIELDS[by]
         if api_key():
-            items, total = request_items(f"{field}={quote(query)}")
+            items, total = request_items(f"{field}={quote(query)}", page=page_number) if page_number > 1 else request_items(f"{field}={quote(query)}")
         else:
             items, total = sample_search(field, query)
+            items = items[(page_number - 1) * MAX_RESULTS:page_number * MAX_RESULTS]
     except httpx.TimeoutException:
         view["error"] = "의약품 정보 조회가 지연되고 있습니다. 잠시 후 다시 시도해 주세요."
     except (httpx.HTTPError, ValueError, KeyError):
@@ -210,14 +218,19 @@ def page(request: Request):
     else:
         # 결과마다 상세·선택 링크 생성
         view["total"] = total
+        if page_number > 1:
+            view["prev_url"] = page_url("/", selected, q=query, by=by, page=page_number - 1)
+        if page_number * MAX_RESULTS < int(total):
+            view["next_url"] = page_url("/", selected, q=query, by=by, page=page_number + 1)
         view["matches"] = [
             {
                 "item_seq": item["itemSeq"],
                 "name": item["itemName"],
                 "company": item.get("entpName", ""),
                 "selected": item["itemSeq"] in selected,
-                "detail_url": page_url(f"/drug/{item['itemSeq']}", selected, q=query, by=by),
-                "select_url": page_url("/", selected + [item["itemSeq"]], q=query, by=by),
+                "detail_url": page_url(f"/drug/{item['itemSeq']}", selected, q=query, by=by, page=page_number),
+                "select_url": page_url("/", selected + [item["itemSeq"]], q=query, by=by, page=page_number),
+                "remove_url": page_url("/", [s for s in selected if s != item["itemSeq"]], q=query, by=by, page=page_number),
             }
             for item in items
         ]
@@ -231,6 +244,7 @@ def detail(request: Request, item_seq: str):
     selected = selected_items(request)[:MAX_SELECTED_ITEMS]
     query = request.query_params.get("q", "").strip()
     by = request.query_params.get("by", "name")
+    page_number = request.query_params.get("page", "1")
 
     # 기본값. 조회 성공 시 drug를 채움
     view = {
@@ -239,7 +253,7 @@ def detail(request: Request, item_seq: str):
         "sample_mode": not api_key(),
         "max_selected_items": MAX_SELECTED_ITEMS,
         "selected": selected,
-        "back_url": page_url("/", selected, q=query, by=by),
+        "back_url": page_url("/", selected, q=query, by=by, page=page_number),
         "search_url": page_url("/", selected, q=query, by=by),
         "compare_url": page_url("/compare", selected),
         "drug": None,
@@ -268,4 +282,5 @@ def detail(request: Request, item_seq: str):
                 "select_url": page_url("/", selected + [item_seq], q=query, by=by),
                 "remove_url": page_url("/", [s for s in selected if s != item_seq], q=query, by=by),
             }
+    view["selected_drugs"] = named_items(selected, q=query, by=by, page=page_number)
     return render(request, "drug_detail.html", **view)
