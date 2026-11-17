@@ -29,4 +29,5 @@ def page(request: Request):
     except OSError:
         context["error"] = "성분 자료 설정을 불러오지 못했습니다. 서버 설정을 확인해 주세요."
         status = 503
-    return templates.TemplateResponse(request=request, name="duplicates.html", context=context, status_code=status)
+    name = "compare/duplicate_result.html" if request.query_params.get("fragment") == "1" else "duplicates.html"
+    return templates.TemplateResponse(request=request, name=name, context=context, status_code=status)

@@ -1,38 +1,78 @@
 {% extends "base.html" %}
+{% block introduction %}{% endblock %}
 {% block content %}
-{% if not model_ready %}
-<p class="notice">분류 모델을 내려받지 못했습니다. 인터넷 연결을 확인한 뒤 잠시 후 다시 시도해 주세요.</p>
-{% endif %}
-<section class="panel" aria-labelledby="photo-heading">
-  <h2 id="photo-heading">사진 업로드</h2>
-  <form method="post" action="/photo" enctype="multipart/form-data">
-    <label for="image">피부 사진 (JPEG·PNG, 10MB 이하)</label>
-    <p class="description">환부를 가까이, 밝은 곳에서 찍어 주세요.</p>
-    <input id="image" name="image" type="file" accept="image/jpeg,image/png" required>
-    <button type="submit" style="margin-top: 16px;">분류하기</button>
-  </form>
-
-  {% if error %}
-  <p class="notice" role="alert">{{ error }}</p>
-  {% elif results %}
-  <div style="margin: 24px 0;">
-    <img src="{{ preview }}" alt="업로드한 피부 사진" style="max-width: 100%; max-height: 320px; border-radius: 8px;">
+<section class="photo-panel" aria-label="피부 사진 분석">
+  {% if results %}
+    <a class="photo-back" href="/photo" aria-label="처음으로">←</a>
     {% if uncertain %}
-    <p class="notice">분류가 불확실합니다. 아래 후보는 참고만 하시고 전문의와 상담하세요.</p>
+    <h1>증상을 특정하지 못했습니다.</h1>
     {% endif %}
-    <h3>분류 후보</h3>
-    <ol>
+    <img class="photo-preview" src="{{ preview }}" alt="업로드한 피부 사진">
+    {% if uncertain %}
+    <div class="photo-result">
+      <p class="photo-label">분류 후보</p>
       {% for item in results %}
-      <li>
-        {{ item.label }} · {{ "%.1f"|format(item.prob * 100) }}%
-        <progress value="{{ item.prob }}" max="1" style="width: 100%;"></progress>
-      </li>
+      <div class="photo-candidate">
+        <div><span>{{ item.label }}</span><strong>{{ "%.1f"|format(item.prob * 100) }}%</strong></div>
+        <progress value="{{ item.prob }}" max="1" aria-label="{{ item.label }} 분류 점수"></progress>
+      </div>
       {% endfor %}
-    </ol>
-    <p class="description">이 결과는 의학적 진단이 아닙니다. 증상이 심하거나 오래가면 의사·약사와 상담하세요.</p>
-  </div>
+    </div>
+    <p>병원에서 진료를 보시는 걸 추천드립니다.</p>
+    {% else %}
+    <div class="photo-result"><strong>{{ results[0].label }} {{ "%.1f"|format(results[0].prob * 100) }}%</strong></div>
+    {% if related %}
+      <div id="photo-drugs">{% include "photo_drugs.html" %}</div>
+      <script>
+        document.getElementById('photo-drugs').addEventListener('click', async (event) => {
+          const link = event.target.closest('a[data-drug-page]');
+          if (!link) return;
+          event.preventDefault();
+          const container = document.getElementById('photo-drugs');
+          container.setAttribute('aria-busy', 'true');
+          try {
+            const response = await fetch(link.href);
+            if (!response.ok) throw new Error('fetch failed');
+            container.innerHTML = await response.text();
+          } catch (_) {
+            const status = container.querySelector('[role="status"]');
+            if (status) status.textContent = '약 정보를 불러오지 못했습니다. 다시 시도해 주세요.';
+          } finally { container.removeAttribute('aria-busy'); }
+        });
+      </script>
+    {% else %}
+      <p>이 분류 결과에 연결된 약 검색이 없습니다.</p>
+    {% endif %}
+    {% endif %}
+    <p class="photo-disclaimer">분류 결과는 의학적 진단이 아닙니다.</p>
+    <a class="photo-secondary" href="/photo">다시 촬영하기</a>
   {% else %}
-  <div class="empty">사진 미리보기와 분류 결과가 표시될 공간입니다.</div>
+    <h1>피부 증상부터 맞는 약까지</h1>
+    {% if not model_ready %}
+    <p class="notice" role="status">분류 모델을 내려받지 못했습니다. 인터넷 연결을 확인한 뒤 잠시 후 다시 시도해 주세요.</p>
+    {% endif %}
+    {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+    <form id="photo-form" method="post" action="/photo" enctype="multipart/form-data">
+      <div class="photo-camera" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      </div>
+      <p class="photo-hint">사진을 올리면 피부 증상 후보를 확인할 수 있어요.</p>
+      <label class="photo-select" for="image">사진 찍기 / 선택하기</label>
+      <input class="photo-file" id="image" name="image" type="file" accept="image/jpeg,image/png" required>
+      <button class="action photo-submit" type="submit">사진 분석하기</button>
+      <p class="photo-disclaimer">JPEG·PNG, 10MB 이하</p>
+    </form>
+    <script>
+      const photoForm = document.getElementById('photo-form');
+      const photoInput = document.getElementById('image');
+      photoForm.classList.add('photo-js');
+      photoInput.addEventListener('change', () => {
+        if (photoInput.files.length) {
+          photoForm.classList.remove('photo-js');
+          photoForm.requestSubmit();
+        }
+      });
+    </script>
   {% endif %}
 </section>
 {% endblock %}

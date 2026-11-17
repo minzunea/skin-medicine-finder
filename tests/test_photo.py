@@ -38,6 +38,7 @@ def oversized_pixel_png():
 
 class PhotoRequests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        photo._drug_cache.clear()
         model = patch.object(photo, "load_model", return_value=(object(), ["test"]))
         model.start()
         self.addCleanup(model.stop)
@@ -57,12 +58,12 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
     async def upload(self, data, mime="image/png"):
         return await self.client.post("/photo", files={"image": ("skin", data, mime)})
 
-    async def test_jpeg_and_png_show_three_candidates_and_preview(self):
+    async def test_jpeg_and_png_show_top_candidate_and_preview(self):
         for format, mime in [("JPEG", "image/jpeg"), ("PNG", "image/png")]:
             with self.subTest(format=format):
                 response = await self.upload(image_bytes(format), mime)
                 self.assertEqual(response.status_code, 200)
-                for label in ["여드름", "습진·접촉피부염", "정상 피부", "60.0%"]:
+                for label in ["여드름", "60.0%"]:
                     self.assertIn(label, response.text)
                 self.assertIn("data:" + mime + ";base64,", response.text)
                 self.assertIn("의학적 진단이 아닙니다", response.text)
@@ -72,7 +73,60 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
             self.classify.return_value = [{"label": "여드름", "prob": probability}]
             response = await self.upload(image_bytes())
             self.assertEqual(response.status_code, 200)
-            self.assertEqual("분류가 불확실합니다" in response.text, uncertain)
+            self.assertEqual("증상을 특정하지 못했습니다" in response.text, uncertain)
+
+    async def test_uncertain_result_shows_candidates_and_advises_visit(self):
+        self.classify.return_value = [
+            {"label": "여드름", "prob": 0.4},
+            {"label": "습진·접촉피부염", "prob": 0.35},
+        ]
+        response = await self.upload(image_bytes())
+        self.assertIn("습진·접촉피부염", response.text)
+        self.assertIn("35.0%", response.text)
+        self.assertIn("병원에서 진료", response.text)
+        self.assertIn("data:image/png;base64,", response.text)
+
+    async def test_photo_result_links_selected_medicine_to_existing_search(self):
+        self.classify.return_value = [{"id": "acne", "label": "여드름", "prob": 0.8}]
+        with patch.object(photo.search, "api_key", return_value="test"), patch.object(
+            photo.search, "request_items", return_value=([{"itemSeq": "123", "itemName": "제품"}], 1)
+        ):
+            response = await self.upload(image_bytes())
+        self.assertIn('href="/?item_seq=123"', response.text)
+        self.assertIn('aria-label="제품 선택"', response.text)
+
+    async def test_uncertain_result_does_not_search_for_drugs(self):
+        self.classify.return_value = [{"id": "acne", "label": "여드름", "prob": 0.3}]
+        with patch.object(photo, "related_drugs") as lookup:
+            await self.upload(image_bytes())
+        lookup.assert_not_called()
+
+    async def test_photo_drug_pagination_uses_same_cards_across_api_pages(self):
+        def api(*args, page=1):
+            return ([{"itemSeq": str(i), "itemName": f"제품{i}"}
+                     for i in range((page - 1) * 30, page * 30)], 60)
+        with patch.object(photo.search, "api_key", return_value="test"), patch.object(
+            photo.search, "request_items", side_effect=api
+        ):
+            sixth = await self.client.get("/photo/drugs?label=acne&page=6")
+            seventh = await self.client.get("/photo/drugs?label=acne&page=7")
+        self.assertIn("제품25", sixth.text)
+        self.assertIn("제품30", seventh.text)
+        self.assertIn('aria-label="제품30 선택"', seventh.text)
+        self.assertIn('page=8', seventh.text)
+        self.assertNotIn("제품25", seventh.text)
+
+    async def test_adjacent_photo_pages_reuse_api_response(self):
+        items = [{"itemSeq": str(i), "itemName": f"제품{i}"} for i in range(30)]
+        with patch.object(photo.search, "api_key", return_value="test"), patch.object(
+            photo.search, "request_items", return_value=(items, 40)
+        ) as request:
+            first = await self.client.get("/photo/drugs?label=acne&page=1")
+            second = await self.client.get("/photo/drugs?label=acne&page=2")
+        self.assertIn("제품0", first.text)
+        self.assertIn("제품5", second.text)
+        request.assert_called_once()
+        self.assertIn('aria-current="page"', second.text)
 
     async def test_preview_uses_decoded_format(self):
         response = await self.upload(image_bytes("JPEG"), "image/png")
@@ -134,6 +188,24 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
 
 
 class ModelDownloads(unittest.TestCase):
+    def test_classification_preserves_model_label_id_after_sorting(self):
+        class Session:
+            def get_inputs(self):
+                return [type("Input", (), {"name": "image"})()]
+
+            def run(self, *_args):
+                return [[[0.1, 0.8, 0.1]]]
+
+        labels = [
+            {"id": "acne", "label": "여드름"},
+            {"id": "insect_bite", "label": "벌레 물림"},
+            {"id": "normal", "label": "정상 피부"},
+        ]
+        with patch.object(photo, "load_model", return_value=(Session(), labels)):
+            result = photo.classify(Image.new("RGB", (8, 8)))
+        self.assertEqual(result[0]["id"], "insect_bite")
+        self.assertEqual(result[0]["label"], "벌레 물림")
+
     def test_concurrent_downloads_only_publish_complete_files(self):
         barrier = threading.Barrier(2)
         payload = b"complete model"

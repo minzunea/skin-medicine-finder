@@ -1,19 +1,67 @@
 {% extends "base.html" %}
-
 {% block content %}
-
-{% include "compare/selection.html" %}
-
-<div class="columns">
-
-  <section class="panel" aria-labelledby="dur-heading">
-  <h2 id="dur-heading">병용금기 확인</h2>
-  <p class="muted">선택한 약품의 병용금기 관계를 확인합니다.</p>
-  <a class="action-link" href="{{ dur_url }}">병용금기 검사 열기</a>
-</section>
-
-  {% include "compare/duplicates.html" %}
-
+<div class="compare-layout">
+  <aside class="compare-selection" aria-label="선택한 약 사이드바">
+    <div class="compare-selection-head"><h2 id="sidebar-title">선택한 약</h2><span class="compare-count">{{ selected|length }}</span><button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-expanded="true" aria-controls="sidebar-content" aria-label="선택한 약 접기">‹</button></div>
+    <div id="sidebar-content">
+    {% if selected_drugs %}<ul class="compare-drugs">{% for drug in selected_drugs %}<li><span class="compare-drug-mark" aria-hidden="true">✚</span><span>{{ drug.name }}</span></li>{% endfor %}</ul>{% else %}<p class="compare-empty">선택한 약이 없습니다.</p>{% endif %}
+    <a class="compare-edit" href="{{ search_url }}">약 추가·변경 <span aria-hidden="true">→</span></a>
+    </div>
+  </aside>
+  <div class="compare-content">
+    <div class="compare-toolbar"><div><h2>약 함께 확인하기</h2><p>선택한 약의 성분과 병용금기를 확인합니다.</p></div><button id="compare-run" class="action" type="button" {% if selected|length < min_items or selected|length > max_items %}disabled{% endif %}>검사하기 <span aria-hidden="true">→</span></button></div>
+    {% if selected|length < min_items or selected|length > max_items %}<p class="muted">약을 {{ min_items }}〜{{ max_items }}개 선택해 주세요.</p>{% endif %}
+    <section class="panel compare-result" aria-labelledby="duplicate-title">
+      <div class="compare-result-heading"><span class="compare-result-icon" aria-hidden="true">≋</span><h2 id="duplicate-title">동일성분 중복 확인</h2></div>
+      <div id="duplicate-output" aria-live="polite"><p class="muted">검사 결과가 여기에 표시됩니다.</p></div>
+    </section>
+    <section class="panel compare-result" aria-labelledby="dur-title">
+      <div class="compare-result-heading"><span class="compare-result-icon" aria-hidden="true">↔</span><h2 id="dur-title">병용금기 확인</h2></div>
+      <div id="dur-output" aria-live="polite"><p class="muted">검사 결과가 여기에 표시됩니다.</p></div>
+    </section>
+  </div>
 </div>
-
+<script>
+(() => {
+  const button = document.getElementById('compare-run');
+  const sidebarToggle = document.getElementById('sidebar-toggle');
+  const sidebarContent = document.getElementById('sidebar-content');
+  const layout = document.querySelector('.compare-layout');
+  sidebarToggle.addEventListener('click', () => {
+    const collapsed = sidebarToggle.getAttribute('aria-expanded') === 'true';
+    sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+    sidebarToggle.setAttribute('aria-label', collapsed ? '선택한 약 펼치기' : '선택한 약 접기');
+    sidebarToggle.textContent = collapsed ? '›' : '‹';
+    sidebarContent.hidden = collapsed;
+    layout.classList.toggle('sidebar-collapsed', collapsed);
+  });
+  const selected = {{ selected | tojson }};
+  async function run(target, url, options) {
+    const output = document.getElementById(target);
+    output.textContent = '확인 중입니다…';
+    output.setAttribute('aria-busy', 'true');
+    try {
+      const response = await fetch(url, options);
+      const html = await response.text();
+      if (!response.ok) throw new Error('request failed');
+      output.innerHTML = html;
+    } catch (_) { output.textContent = '검사를 완료하지 못했습니다. 다시 시도해 주세요.'; }
+    finally { output.removeAttribute('aria-busy'); }
+  }
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    const params = new URLSearchParams();
+    selected.forEach(item => params.append('item_seq', item));
+    const dur = new FormData();
+    selected.forEach(item => dur.append('item_seq', item));
+    dur.append('fragment', '1');
+    const query = new URLSearchParams(params); query.set('check', '1'); query.set('fragment', '1');
+    await Promise.allSettled([
+      run('duplicate-output', '/compare/duplicates?' + query),
+      run('dur-output', '/compare/contraindications', {method: 'POST', body: dur})
+    ]);
+    button.disabled = false;
+  });
+})();
+</script>
 {% endblock %}
