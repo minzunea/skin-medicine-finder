@@ -43,9 +43,9 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
         model.start()
         self.addCleanup(model.stop)
         classification = patch.object(photo, "classify", return_value=[
-            {"label": "여드름", "prob": 0.6},
-            {"label": "습진·접촉피부염", "prob": 0.3},
-            {"label": "정상 피부", "prob": 0.1},
+            {"cls": "acne", "label": "여드름", "prob": 0.6},
+            {"cls": "eczema_dermatitis", "label": "습진·접촉피부염", "prob": 0.3},
+            {"cls": "normal", "label": "정상 피부", "prob": 0.1},
         ])
         self.classify = classification.start()
         self.addCleanup(classification.stop)
@@ -70,7 +70,7 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
 
     async def test_uncertainty_threshold(self):
         for probability, uncertain in [(0.49, True), (0.5, False)]:
-            self.classify.return_value = [{"label": "여드름", "prob": probability}]
+            self.classify.return_value = [{"cls": "acne", "label": "여드름", "prob": probability}]
             response = await self.upload(image_bytes())
             self.assertEqual(response.status_code, 200)
             self.assertEqual("증상을 특정하지 못했습니다" in response.text, uncertain)
@@ -87,7 +87,7 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("data:image/png;base64,", response.text)
 
     async def test_photo_result_links_selected_medicine_to_existing_search(self):
-        self.classify.return_value = [{"id": "acne", "label": "여드름", "prob": 0.8}]
+        self.classify.return_value = [{"cls": "acne", "label": "여드름", "prob": 0.8}]
         with patch.object(photo.search, "api_key", return_value="test"), patch.object(
             photo.search, "request_items", return_value=([{"itemSeq": "123", "itemName": "제품"}], 1)
         ):
@@ -96,7 +96,7 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('aria-label="제품 선택"', response.text)
 
     async def test_uncertain_result_does_not_search_for_drugs(self):
-        self.classify.return_value = [{"id": "acne", "label": "여드름", "prob": 0.3}]
+        self.classify.return_value = [{"cls": "acne", "label": "여드름", "prob": 0.3}]
         with patch.object(photo, "related_drugs") as lookup:
             await self.upload(image_bytes())
         lookup.assert_not_called()
@@ -187,6 +187,22 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
         await self.assert_other_route_responds_during("load_model", (object(), ["test"]))
 
 
+class Classification(unittest.TestCase):
+    def test_classify_returns_class_and_korean_label_in_probability_order(self):
+        class Session:
+            def get_inputs(self):
+                return [type("Input", (), {"name": "image"})]
+
+            def run(self, outputs, feeds):
+                return [[[0.2, 0.7, 0.1]]]
+
+        labels = [{"cls": "acne", "label": "여드름"}, {"cls": "eczema_dermatitis", "label": "습진"}, {"cls": "normal", "label": "정상 피부"}]
+        with patch.object(photo, "load_model", return_value=(Session(), labels)):
+            results = photo.classify(Image.new("RGB", (32, 32)))
+        self.assertEqual([(r["cls"], r["label"]) for r in results],
+                         [("eczema_dermatitis", "습진"), ("acne", "여드름"), ("normal", "정상 피부")])
+
+
 class ModelDownloads(unittest.TestCase):
     def test_classification_preserves_model_label_id_after_sorting(self):
         class Session:
@@ -197,13 +213,13 @@ class ModelDownloads(unittest.TestCase):
                 return [[[0.1, 0.8, 0.1]]]
 
         labels = [
-            {"id": "acne", "label": "여드름"},
-            {"id": "insect_bite", "label": "벌레 물림"},
-            {"id": "normal", "label": "정상 피부"},
+            {"cls": "acne", "label": "여드름"},
+            {"cls": "insect_bite", "label": "벌레 물림"},
+            {"cls": "normal", "label": "정상 피부"},
         ]
         with patch.object(photo, "load_model", return_value=(Session(), labels)):
             result = photo.classify(Image.new("RGB", (8, 8)))
-        self.assertEqual(result[0]["id"], "insect_bite")
+        self.assertEqual(result[0]["cls"], "insect_bite")
         self.assertEqual(result[0]["label"], "벌레 물림")
 
     def test_concurrent_downloads_only_publish_complete_files(self):
