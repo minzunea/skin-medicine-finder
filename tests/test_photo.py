@@ -42,9 +42,9 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
         model.start()
         self.addCleanup(model.stop)
         classification = patch.object(photo, "classify", return_value=[
-            {"label": "여드름", "prob": 0.6},
-            {"label": "습진·접촉피부염", "prob": 0.3},
-            {"label": "정상 피부", "prob": 0.1},
+            {"cls": "acne", "label": "여드름", "prob": 0.6},
+            {"cls": "eczema_dermatitis", "label": "습진·접촉피부염", "prob": 0.3},
+            {"cls": "normal", "label": "정상 피부", "prob": 0.1},
         ])
         self.classify = classification.start()
         self.addCleanup(classification.stop)
@@ -67,9 +67,16 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("data:" + mime + ";base64,", response.text)
                 self.assertIn("의학적 진단이 아닙니다", response.text)
 
+    async def test_candidates_link_to_symptom_search_except_normal(self):
+        response = await self.upload(image_bytes())
+        self.assertIn('href="/?q=%EC%97%AC%EB%93%9C%EB%A6%84&amp;by=symptom"', response.text)  # 여드름
+        self.assertIn('href="/?q=%EC%8A%B5%EC%A7%84&amp;by=symptom"', response.text)  # 습진
+        self.assertEqual(response.text.count(" 약 찾기</a>"), 2)
+        self.assertIn("여드름 약 찾기", response.text)
+
     async def test_uncertainty_threshold(self):
         for probability, uncertain in [(0.49, True), (0.5, False)]:
-            self.classify.return_value = [{"label": "여드름", "prob": probability}]
+            self.classify.return_value = [{"cls": "acne", "label": "여드름", "prob": probability}]
             response = await self.upload(image_bytes())
             self.assertEqual(response.status_code, 200)
             self.assertEqual("분류가 불확실합니다" in response.text, uncertain)
@@ -131,6 +138,22 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
 
     async def test_other_route_responds_during_model_download(self):
         await self.assert_other_route_responds_during("load_model", (object(), ["test"]))
+
+
+class Classification(unittest.TestCase):
+    def test_classify_returns_class_and_korean_label_in_probability_order(self):
+        class Session:
+            def get_inputs(self):
+                return [type("Input", (), {"name": "image"})]
+
+            def run(self, outputs, feeds):
+                return [[[0.2, 0.7, 0.1]]]
+
+        labels = [("acne", "여드름"), ("eczema_dermatitis", "습진"), ("normal", "정상 피부")]
+        with patch.object(photo, "load_model", return_value=(Session(), labels)):
+            results = photo.classify(Image.new("RGB", (32, 32)))
+        self.assertEqual([(r["cls"], r["label"]) for r in results],
+                         [("eczema_dermatitis", "습진"), ("acne", "여드름"), ("normal", "정상 피부")])
 
 
 class ModelDownloads(unittest.TestCase):

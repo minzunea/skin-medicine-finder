@@ -4,6 +4,7 @@ import json
 import tempfile
 import time
 import urllib.request
+from urllib.parse import urlencode
 from pathlib import Path
 from threading import Lock
 
@@ -70,13 +71,27 @@ IMAGE_MIME_TYPES = {"JPEG": "image/jpeg", "PNG": "image/png"}
 
 PAGE_CONTEXT = {"active": "photo", "title": "사진 분류", "description": "피부 사진의 분류 후보를 확인하는 공간입니다."}
 
+# 분류 클래스 → 약 검색(e약은요 효능 문구 검색, search.py의 by=symptom)에 넘길 검색어. 정상 피부는 검색하지 않습니다.
+SEARCH_TERMS = {
+    "acne": "여드름",
+    "eczema_dermatitis": "습진",
+    "urticaria": "두드러기",
+    "insect_bite": "벌레",
+    "urticaria_insect_bite": "두드러기",
+}
+
+
+def search_url(cls):
+    term = SEARCH_TERMS.get(cls)
+    return "/?" + urlencode({"q": term, "by": "symptom"}) if term else None
+
 
 _model = None
 _model_lock = Lock()
 
 
 def load_model():
-    """ONNX 세션과 라벨(모델 출력 순서의 한글 이름)을 함께 로드합니다. 둘 중 하나라도 없으면 None."""
+    """ONNX 세션과 라벨(모델 출력 순서의 (클래스, 한글 이름))을 함께 로드합니다. 둘 중 하나라도 없으면 None."""
     # 로드에 성공했을 때만 캐시하므로 모델 파일을 나중에 넣어도 서버 재시작 없이 인식합니다.
     global _model
     # 동시 요청에서는 다운로드부터 세션 생성까지 한 번만 수행합니다.
@@ -85,7 +100,7 @@ def load_model():
             download_model()
             if MODEL_PATH.exists() and LABELS_PATH.exists():
                 info = json.loads(LABELS_PATH.read_text(encoding="utf-8"))
-                labels = [info["korean"].get(name, name) for name in info["class_names"]]
+                labels = [(name, info["korean"].get(name, name)) for name in info["class_names"]]
                 session = ort.InferenceSession(str(MODEL_PATH), providers=["CPUExecutionProvider"])
                 _model = (session, labels)
         return _model
@@ -100,7 +115,7 @@ def classify(image: Image.Image):
     if len(probs) != len(labels):
         raise ValueError(f"모델 출력 {len(probs)}개, labels.json 라벨 {len(labels)}개")
     top = np.argsort(probs)[::-1][:TOP_K]
-    return [{"label": labels[i], "prob": float(probs[i])} for i in top]
+    return [{"cls": labels[i][0], "label": labels[i][1], "prob": float(probs[i])} for i in top]
 
 
 def render(request: Request, **context):
@@ -144,6 +159,8 @@ def predict(request: Request, image: UploadFile | None = File(None)):
         results = classify(picture)
     except ValueError:
         return render(request, error="모델과 labels.json이 맞지 않습니다. 같은 버전의 두 파일을 함께 넣어 주세요.")
+    for item in results:
+        item["search_url"] = search_url(item["cls"])
     preview = f"data:{IMAGE_MIME_TYPES[picture.format]};base64,{base64.b64encode(data).decode()}"
     return render(
         request,
