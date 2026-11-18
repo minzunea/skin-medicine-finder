@@ -79,36 +79,31 @@
     toggle.textContent = collapsed ? '‹' : '›';
     workspace.classList.toggle('sidebar-collapsed', collapsed);
   });
-  let selected = {{ selected_drugs | tojson }}.map(item => ({code: item.item_seq, name: item.name}));
-  function withSelection(url, values) {
-    const target = new URL(url, location.href);
-    target.searchParams.delete('item_seq');
-    values.forEach(item => target.searchParams.append('item_seq', item.code));
-    return target.pathname + target.search + target.hash;
-  }
+  const selection = new MedicineSelection({{ selected_drugs | tojson }}.map(item => ({code: item.item_seq, name: item.name})), maximum);
+  const withSelection = (url, values) => selection.url(url, values);
   function refresh() {
-    const codes = new Set(selected.map(item => item.code));
-    count.textContent = selected.length;
-    toggle.setAttribute('aria-label', (toggle.getAttribute('aria-expanded') === 'true' ? '선택한 약 접기' : '선택한 약 펼치기') + `, ${selected.length}개 선택됨`);
+    const codes = new Set(selection.items.map(item => item.code));
+    count.textContent = selection.items.length;
+    toggle.setAttribute('aria-label', (toggle.getAttribute('aria-expanded') === 'true' ? '선택한 약 접기' : '선택한 약 펼치기') + `, ${selection.items.length}개 선택됨`);
     const panel = workspace.querySelector('.selection-panel');
-    panel.querySelector('h2').textContent = `선택한 약 (${selected.length}/${maximum})`;
+    panel.querySelector('h2').textContent = `선택한 약 (${selection.items.length}/${maximum})`;
     let list = panel.querySelector('.selected-list');
     if (!list) { list = document.createElement('ul'); list.className = 'selected-list'; panel.append(list); }
     list.replaceChildren();
-    for (const item of selected) {
+    for (const item of selection.items) {
       const li = document.createElement('li');
       li.append(document.createTextNode(item.name + ' '));
       const remove = document.createElement('a');
-      remove.href = withSelection(location.href, selected.filter(entry => entry.code !== item.code));
+      remove.href = withSelection(location.href, selection.items.filter(entry => entry.code !== item.code));
       remove.dataset.selection = ''; remove.dataset.code = item.code;
       remove.setAttribute('aria-label', item.name + ' 제거'); remove.textContent = '✕';
       li.append(remove); list.append(li);
     }
     panel.querySelectorAll('.selection-action').forEach(node => node.remove());
-    const action = document.createElement(selected.length >= 2 ? 'a' : 'p');
-    action.className = selected.length >= 2 ? 'action-link selection-action' : 'muted selection-action';
-    if (selected.length >= 2) { action.href = withSelection('/compare', selected); action.textContent = '선택한 약 비교하기 →'; }
-    else { action.textContent = selected.length ? '비교할 약을 하나 더 선택해 주세요.' : '검색 결과에서 비교할 약을 선택하세요.'; }
+    const action = document.createElement(selection.items.length >= 2 ? 'a' : 'p');
+    action.className = selection.items.length >= 2 ? 'action-link selection-action' : 'muted selection-action';
+    if (selection.items.length >= 2) { action.href = withSelection('/compare', selection.items); action.textContent = '선택한 약 비교하기 →'; }
+    else { action.textContent = selection.items.length ? '비교할 약을 하나 더 선택해 주세요.' : '검색 결과에서 비교할 약을 선택하세요.'; }
     panel.append(action);
     workspace.querySelectorAll('.search-result').forEach(card => {
       const code = card.dataset.code;
@@ -119,17 +114,14 @@
       control.className = active ? 'search-selected' : 'search-select';
       control.textContent = active ? '✓ 선택됨' : '선택';
       control.setAttribute('aria-label', card.dataset.name + (active ? ' 선택 해제' : ' 선택'));
-      control.href = withSelection(location.href, active ? selected.filter(item => item.code !== code) : [...selected, {code, name: card.dataset.name}]);
-      control.setAttribute('aria-disabled', !active && selected.length >= maximum ? 'true' : 'false');
+      control.href = withSelection(location.href, active ? selection.items.filter(item => item.code !== code) : [...selection.items, {code, name: card.dataset.name}]);
+      control.setAttribute('aria-disabled', !active && selection.items.length >= maximum ? 'true' : 'false');
     });
     const form = workspace.querySelector('form');
     form.querySelectorAll('input[name="item_seq"]').forEach(input => input.remove());
-    selected.forEach(item => { const input = document.createElement('input'); input.type = 'hidden'; input.name = 'item_seq'; input.value = item.code; form.append(input); });
-    document.querySelectorAll('.header nav a, #search-workspace .search-drug-name, #search-workspace nav a').forEach(link => {
-      const target = new URL(link.href, location.href);
-      if (target.origin === location.origin && (target.pathname === '/' || target.pathname === '/photo' || target.pathname === '/compare' || target.pathname.startsWith('/drug/'))) link.href = withSelection(link.href, selected);
-    });
-    history.replaceState(null, '', withSelection(location.href, selected));
+    selection.items.forEach(item => { const input = document.createElement('input'); input.type = 'hidden'; input.name = 'item_seq'; input.value = item.code; form.append(input); });
+    selection.updateLinks('.header nav a, #search-workspace .search-drug-name, #search-workspace nav a');
+    history.replaceState(null, '', withSelection(location.href, selection.items));
   }
   workspace.addEventListener('click', event => {
     const link = event.target.closest('a[data-selection]');
@@ -137,9 +129,9 @@
     event.preventDefault();
     const card = link.closest('.search-result');
     const code = card ? card.dataset.code : link.dataset.code || link.closest('li').dataset.code;
-    const existing = selected.some(item => item.code === code);
-    if (!existing && selected.length >= maximum) { status.textContent = `최대 ${maximum}개까지 선택할 수 있습니다.`; return; }
-    selected = existing ? selected.filter(item => item.code !== code) : [...selected, {code, name: card.dataset.name}];
+    const existing = selection.items.some(item => item.code === code);
+    if (!existing && selection.items.length >= maximum) { status.textContent = `최대 ${maximum}개까지 선택할 수 있습니다.`; return; }
+    selection.toggle(existing ? code : {code, name: card.dataset.name});
     refresh();
     status.textContent = existing ? '선택한 약을 제거했습니다.' : '약을 선택했습니다.';
   });

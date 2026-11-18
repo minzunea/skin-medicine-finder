@@ -47,42 +47,38 @@
  const status = document.getElementById('detail-status');
  const current = {{ {'code': drug.item_seq, 'name': drug.name} | tojson }};
  const maximum = {{ max_selected_items }};
- let selected = {{ selected_drugs | tojson }}.map(item => ({code: item.item_seq, name: item.name}));
- function urlWithSelection(url) {
-   const target = new URL(url, location.href); target.searchParams.delete('item_seq');
-   selected.forEach(item => target.searchParams.append('item_seq', item.code));
-   return target.pathname + target.search + target.hash;
- }
+ const selection = new MedicineSelection({{ selected_drugs | tojson }}.map(item => ({code: item.item_seq, name: item.name})), maximum);
+ const urlWithSelection = url => selection.url(url);
  function update() {
-   const active = selected.some(item => item.code === current.code);
-   count.textContent = selected.length;
-   title.textContent = `선택한 약 (${selected.length}/${maximum})`;
-   toggle.setAttribute('aria-label', (toggle.getAttribute('aria-expanded') === 'true' ? '선택한 약 접기' : '선택한 약 펼치기') + `, ${selected.length}개 선택됨`);
+   const active = selection.items.some(item => item.code === current.code);
+   count.textContent = selection.items.length;
+   title.textContent = `선택한 약 (${selection.items.length}/${maximum})`;
+   toggle.setAttribute('aria-label', (toggle.getAttribute('aria-expanded') === 'true' ? '선택한 약 접기' : '선택한 약 펼치기') + `, ${selection.items.length}개 선택됨`);
    select.textContent = active ? '선택 해제' : '이 약을 선택';
    select.dataset.selected = String(active);
-   select.disabled = !active && selected.length >= maximum;
+   select.disabled = !active && selection.items.length >= maximum;
    list.replaceChildren();
-   selected.forEach(item => {
+   selection.items.forEach(item => {
      const li = document.createElement('li'); li.append(document.createTextNode(item.name));
      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'detail-remove'; remove.textContent = '✕'; remove.setAttribute('aria-label', item.name + ' 제거');
-     remove.addEventListener('click', () => { selected = selected.filter(entry => entry.code !== item.code); update(); status.textContent = '선택한 약을 제거했습니다.'; });
+     remove.addEventListener('click', () => { selection.items = selection.items.filter(entry => entry.code !== item.code); update(); status.textContent = '선택한 약을 제거했습니다.'; });
      li.append(remove); list.append(li);
    });
-   compare.hidden = selected.length < 2; hint.hidden = selected.length >= 2;
-   question.hidden = !selected.length; add.hidden = !selected.length; add.href = urlWithSelection('/');
+   compare.hidden = selection.items.length < 2; hint.hidden = selection.items.length >= 2;
+   question.hidden = !selection.items.length; add.hidden = !selection.items.length; add.href = urlWithSelection('/');
    compare.href = urlWithSelection('/compare');
-   document.querySelectorAll('.header nav a, #detail-back').forEach(link => { const url = new URL(link.href, location.href); if (url.pathname === '/' || url.pathname === '/photo' || url.pathname === '/compare') link.href = urlWithSelection(link.href); });
+   selection.updateLinks('.header nav a, #detail-back');
    history.replaceState(null, '', urlWithSelection(location.href));
  }
  const back = document.getElementById('detail-back');
  try { const ref = new URL(document.referrer); if (ref.origin === location.origin && ref.pathname === '/photo') back.addEventListener('click', event => {
-   try { sessionStorage.setItem('photo-return-selection', JSON.stringify(selected.map(item => item.code))); }
+   try { selection.savePhotoReturn(); }
    catch (_) { return; }
    event.preventDefault(); history.back();
  }); } catch (_) {}
  workspace.classList.add('sidebar-collapsed'); toggle.setAttribute('aria-expanded', 'false'); toggle.textContent = '‹';
  toggle.addEventListener('click', () => { const collapsed = toggle.getAttribute('aria-expanded') === 'true'; workspace.classList.toggle('sidebar-collapsed', collapsed); toggle.setAttribute('aria-expanded', String(!collapsed)); toggle.textContent = collapsed ? '‹' : '›'; update(); });
- document.getElementById('detail-select-form').addEventListener('submit', event => { event.preventDefault(); const active = selected.some(item => item.code === current.code); if (!active && selected.length >= maximum) return; selected = active ? selected.filter(item => item.code !== current.code) : [...selected, current]; if (!active) { workspace.classList.remove('sidebar-collapsed'); toggle.setAttribute('aria-expanded', 'true'); toggle.textContent = '›'; } update(); status.textContent = active ? '선택을 해제했습니다.' : '비교 목록에 추가했습니다.'; });
+ document.getElementById('detail-select-form').addEventListener('submit', event => { event.preventDefault(); const active = selection.items.some(item => item.code === current.code); if (!active && selection.items.length >= maximum) return; selection.toggle(current); if (!active) { workspace.classList.remove('sidebar-collapsed'); toggle.setAttribute('aria-expanded', 'true'); toggle.textContent = '›'; } update(); status.textContent = active ? '선택을 해제했습니다.' : '비교 목록에 추가했습니다.'; });
  update();
 })();
 </script>

@@ -3,7 +3,7 @@
 {% block content %}
 <section class="photo-panel" aria-label="피부 사진 분석">
   {% if results %}
-    <a class="photo-back" href="/photo" aria-label="처음으로">←</a>
+    <a class="photo-back" href="{{ photo_url }}" aria-label="처음으로">←</a>
     {% if uncertain %}
     <h1>증상을 특정하지 못했습니다.</h1>
     {% endif %}
@@ -26,30 +26,24 @@
       <p id="photo-selection-status" role="status"></p>
       <script>
         const photoDrugs = document.getElementById('photo-drugs');
-        let photoSelection = {{ selected | tojson }};
         const photoSelectionLimit = {{ max_selected_items }};
+        const photoSelection = new MedicineSelection({{ selected | tojson }}, photoSelectionLimit);
         function updatePhotoLinks() {
           document.querySelectorAll('#photo-drugs a.search-drug-name, #photo-drugs a[data-photo-select], .header nav a').forEach(link => {
             const url = new URL(link.href, location.href);
             if (url.origin !== location.origin || !(url.pathname === '/' || url.pathname === '/compare' || url.pathname.startsWith('/drug/'))) return;
-            url.searchParams.delete('item_seq');
-            const values = [...photoSelection];
+            const values = [...photoSelection.items];
             if (link.dataset.photoSelect && !values.includes(link.dataset.photoSelect)) {
               if (values.length < photoSelectionLimit) values.push(link.dataset.photoSelect);
-              link.setAttribute('aria-disabled', String(photoSelection.length >= photoSelectionLimit));
+              link.setAttribute('aria-disabled', String(photoSelection.items.length >= photoSelectionLimit));
             } else if (link.dataset.photoSelect) link.removeAttribute('aria-disabled');
-            values.forEach(value => url.searchParams.append('item_seq', value));
-            link.href = url.pathname + url.search + url.hash;
+            link.href = photoSelection.url(link.href, values);
           });
+          photoSelection.updateLinks('.photo-back, .photo-secondary');
         }
         window.addEventListener('pageshow', () => {
           try {
-            const saved = sessionStorage.getItem('photo-return-selection');
-            if (saved !== null) {
-              const values = JSON.parse(saved);
-              if (Array.isArray(values)) photoSelection = values.filter(value => typeof value === 'string');
-              sessionStorage.removeItem('photo-return-selection');
-            }
+            photoSelection.restorePhotoReturn();
           } catch (_) { /* Keep the links usable if storage is unavailable. */ }
           updatePhotoLinks();
         });
@@ -81,7 +75,7 @@
     {% endif %}
     {% endif %}
     <p class="photo-disclaimer">분류 결과는 의학적 진단이 아닙니다.</p>
-    <a class="photo-secondary" href="/photo">다시 촬영하기</a>
+    <a class="photo-secondary" href="{{ photo_url }}">다시 촬영하기</a>
   {% else %}
     <h1>피부 증상 후보와 관련 약 정보</h1>
     {% if not model_ready %}
