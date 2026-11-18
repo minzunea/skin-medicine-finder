@@ -71,11 +71,15 @@
    compare.hidden = selected.length < 2; hint.hidden = selected.length >= 2;
    question.hidden = !selected.length; add.hidden = !selected.length; add.href = urlWithSelection('/');
    compare.href = urlWithSelection('/compare');
-   document.querySelectorAll('.header nav a, #detail-back').forEach(link => { const url = new URL(link.href, location.href); if (url.pathname === '/' || url.pathname === '/compare') link.href = urlWithSelection(link.href); });
+   document.querySelectorAll('.header nav a, #detail-back').forEach(link => { const url = new URL(link.href, location.href); if (url.pathname === '/' || url.pathname === '/photo' || url.pathname === '/compare') link.href = urlWithSelection(link.href); });
    history.replaceState(null, '', urlWithSelection(location.href));
  }
  const back = document.getElementById('detail-back');
- try { const ref = new URL(document.referrer); if (ref.origin === location.origin && ref.pathname === '/photo') back.addEventListener('click', event => { event.preventDefault(); history.back(); }); } catch (_) {}
+ try { const ref = new URL(document.referrer); if (ref.origin === location.origin && ref.pathname === '/photo') back.addEventListener('click', event => {
+   try { sessionStorage.setItem('photo-return-selection', JSON.stringify(selected.map(item => item.code))); }
+   catch (_) { return; }
+   event.preventDefault(); history.back();
+ }); } catch (_) {}
  workspace.classList.add('sidebar-collapsed'); toggle.setAttribute('aria-expanded', 'false'); toggle.textContent = '‹';
  toggle.addEventListener('click', () => { const collapsed = toggle.getAttribute('aria-expanded') === 'true'; workspace.classList.toggle('sidebar-collapsed', collapsed); toggle.setAttribute('aria-expanded', String(!collapsed)); toggle.textContent = collapsed ? '‹' : '›'; update(); });
  document.getElementById('detail-select-form').addEventListener('submit', event => { event.preventDefault(); const active = selected.some(item => item.code === current.code); if (!active && selected.length >= maximum) return; selected = active ? selected.filter(item => item.code !== current.code) : [...selected, current]; if (!active) { workspace.classList.remove('sidebar-collapsed'); toggle.setAttribute('aria-expanded', 'true'); toggle.textContent = '›'; } update(); status.textContent = active ? '선택을 해제했습니다.' : '비교 목록에 추가했습니다.'; });

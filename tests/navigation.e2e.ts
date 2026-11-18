@@ -6,7 +6,7 @@ test('검색에서 사진 분류와 약 비교로 이동하고 돌아온다', as
   await expect(screen.getByRole('heading', '약 검색')).toBeVisible();
   await screen.getByRole('link', '사진 분류').tap();
   await expect(browser).toHaveURL('/photo');
-  await expect(screen.getByRole('heading', '피부 증상부터 맞는 약까지')).toBeVisible();
+  await expect(screen.getByRole('heading', '피부 증상 후보와 관련 약 정보')).toBeVisible();
   await screen.getByRole('link', '약 비교').tap();
   await expect(browser).toHaveURL('/compare');
   await expect(screen.getByRole('heading', '병용금기 확인')).toBeVisible();

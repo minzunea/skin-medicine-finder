@@ -1,11 +1,12 @@
 {% if result.relations %}
-<p class="result-summary" role="status">함께 사용하면 안 되는 성분이 확인됐어요.</p>
+<p class="result-summary" role="status">조회한 자료에서 병용금기 성분 관계가 확인됐어요.</p>
 <div class="ingredient-cards">
 {% for relation in result.relations %}
 <article class="ingredient-card">
   <h3>{{ relation.ingredient_names|join(' ↔ ') }}</h3>
   {% for pair in relation.drug_pairs %}<p>{{ pair[0].name }} ↔ {{ pair[1].name }}</p>{% endfor %}
   <p>{{ relation.reason }}</p><p class="muted">적용 조건: {{ relation.conditions }}</p>
+  {% if relation.condition_scope %}<p class="muted">{{ relation.condition_scope }}</p>{% endif %}
 </article>
 {% endfor %}
 </div>
@@ -16,4 +17,5 @@
 {% endif %}
 {% if not result.complete %}<p>일부 성분이나 조건은 확인되지 않았습니다.</p>{% endif %}
 {% if result.issues %}<details><summary>확인되지 않은 내용</summary><ul>{% for issue in result.issues %}<li>{{ issue }}</li>{% endfor %}</ul></details>{% endif %}
+{% if result.dosage_limitations %}<p>함량·용량 관련 확인 제한:</p><ul>{% for limitation in result.dosage_limitations %}<li>{{ limitation }}</li>{% endfor %}</ul>{% endif %}
 <p class="muted">조회 결과만으로 함께 사용해도 안전한지 판단할 수 없습니다.</p>

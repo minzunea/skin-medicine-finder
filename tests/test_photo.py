@@ -9,6 +9,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import unquote
 
 import httpx
 from PIL import Image
@@ -127,6 +128,29 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("제품5", second.text)
         request.assert_called_once()
         self.assertIn('aria-current="page"', second.text)
+
+    async def test_slow_photo_search_does_not_block_other_search_terms(self):
+        started, release = threading.Event(), threading.Event()
+
+        def api(query, page=1):
+            if "여드름" in unquote(query):
+                started.set()
+                if not release.wait(timeout=3):
+                    raise RuntimeError("search was not released")
+            return ([{"itemSeq": "123", "itemName": "제품"}], 1)
+
+        with patch.object(photo.search, "api_key", return_value="test"), patch.object(
+            photo.search, "request_items", side_effect=api
+        ):
+            first = asyncio.create_task(self.client.get("/photo/drugs?label=acne"))
+            try:
+                self.assertTrue(await asyncio.to_thread(started.wait, 2))
+                second = await asyncio.wait_for(self.client.get("/photo/drugs?label=urticaria"), timeout=1)
+                self.assertEqual(second.status_code, 200)
+                self.assertIn("제품", second.text)
+            finally:
+                release.set()
+                await first
 
     async def test_preview_uses_decoded_format(self):
         response = await self.upload(image_bytes("JPEG"), "image/png")

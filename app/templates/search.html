@@ -127,7 +127,7 @@
     selected.forEach(item => { const input = document.createElement('input'); input.type = 'hidden'; input.name = 'item_seq'; input.value = item.code; form.append(input); });
     document.querySelectorAll('.header nav a, #search-workspace .search-drug-name, #search-workspace nav a').forEach(link => {
       const target = new URL(link.href, location.href);
-      if (target.origin === location.origin && (target.pathname === '/' || target.pathname === '/compare' || target.pathname.startsWith('/drug/'))) link.href = withSelection(link.href, selected);
+      if (target.origin === location.origin && (target.pathname === '/' || target.pathname === '/photo' || target.pathname === '/compare' || target.pathname.startsWith('/drug/'))) link.href = withSelection(link.href, selected);
     });
     history.replaceState(null, '', withSelection(location.href, selected));
   }
