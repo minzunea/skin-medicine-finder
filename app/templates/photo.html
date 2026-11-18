@@ -23,8 +23,43 @@
     <div class="photo-result"><strong>{{ results[0].label }} {{ "%.1f"|format(results[0].prob * 100) }}%</strong></div>
     {% if related %}
       <div id="photo-drugs">{% include "photo_drugs.html" %}</div>
+      <p id="photo-selection-status" role="status"></p>
       <script>
-        document.getElementById('photo-drugs').addEventListener('click', async (event) => {
+        const photoDrugs = document.getElementById('photo-drugs');
+        let photoSelection = {{ selected | tojson }};
+        const photoSelectionLimit = {{ max_selected_items }};
+        function updatePhotoLinks() {
+          document.querySelectorAll('#photo-drugs a.search-drug-name, #photo-drugs a[data-photo-select], .header nav a').forEach(link => {
+            const url = new URL(link.href, location.href);
+            if (url.origin !== location.origin || !(url.pathname === '/' || url.pathname === '/compare' || url.pathname.startsWith('/drug/'))) return;
+            url.searchParams.delete('item_seq');
+            const values = [...photoSelection];
+            if (link.dataset.photoSelect && !values.includes(link.dataset.photoSelect)) {
+              if (values.length < photoSelectionLimit) values.push(link.dataset.photoSelect);
+              link.setAttribute('aria-disabled', String(photoSelection.length >= photoSelectionLimit));
+            } else if (link.dataset.photoSelect) link.removeAttribute('aria-disabled');
+            values.forEach(value => url.searchParams.append('item_seq', value));
+            link.href = url.pathname + url.search + url.hash;
+          });
+        }
+        window.addEventListener('pageshow', () => {
+          try {
+            const saved = sessionStorage.getItem('photo-return-selection');
+            if (saved !== null) {
+              const values = JSON.parse(saved);
+              if (Array.isArray(values)) photoSelection = values.filter(value => typeof value === 'string');
+              sessionStorage.removeItem('photo-return-selection');
+            }
+          } catch (_) { /* Keep the links usable if storage is unavailable. */ }
+          updatePhotoLinks();
+        });
+        photoDrugs.addEventListener('click', async (event) => {
+          const selectionLink = event.target.closest('a[data-photo-select]');
+          if (selectionLink && selectionLink.getAttribute('aria-disabled') === 'true') {
+            event.preventDefault();
+            document.getElementById('photo-selection-status').textContent = `최대 ${photoSelectionLimit}개까지 선택할 수 있습니다.`;
+            return;
+          }
           const link = event.target.closest('a[data-drug-page]');
           if (!link) return;
           event.preventDefault();
@@ -34,6 +69,7 @@
             const response = await fetch(link.href);
             if (!response.ok) throw new Error('fetch failed');
             container.innerHTML = await response.text();
+            updatePhotoLinks();
           } catch (_) {
             const status = container.querySelector('[role="status"]');
             if (status) status.textContent = '약 정보를 불러오지 못했습니다. 다시 시도해 주세요.';
@@ -47,12 +83,12 @@
     <p class="photo-disclaimer">분류 결과는 의학적 진단이 아닙니다.</p>
     <a class="photo-secondary" href="/photo">다시 촬영하기</a>
   {% else %}
-    <h1>피부 증상부터 맞는 약까지</h1>
+    <h1>피부 증상 후보와 관련 약 정보</h1>
     {% if not model_ready %}
     <p class="notice" role="status">분류 모델을 내려받지 못했습니다. 인터넷 연결을 확인한 뒤 잠시 후 다시 시도해 주세요.</p>
     {% endif %}
     {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
-    <form id="photo-form" method="post" action="/photo" enctype="multipart/form-data">
+    <form id="photo-form" method="post" action="{{ photo_url }}" enctype="multipart/form-data">
       <div class="photo-camera" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg>
       </div>

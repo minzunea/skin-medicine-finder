@@ -18,6 +18,8 @@ from PIL import Image, UnidentifiedImageError
 
 from app.views import templates
 from app.features import search
+from app.schemas import MAX_SELECTED_ITEMS
+from app.services.selection import selected_items, selection_url
 
 router = APIRouter()
 
@@ -90,7 +92,11 @@ def _search_api_page(term, api_page):
         entry = _drug_cache.get(cache_key)
         if entry and now - entry[0] < DRUG_CACHE_SECONDS:
             return entry[1]
-        result = search.request_items("efcyQesitm=" + quote(term), page=api_page)
+    result = search.request_items("efcyQesitm=" + quote(term), page=api_page)
+    with _drug_cache_lock:
+        entry = _drug_cache.get(cache_key)
+        if entry and time.monotonic() - entry[0] < DRUG_CACHE_SECONDS:
+            return entry[1]
         if len(_drug_cache) >= 128:
             _drug_cache.pop(next(iter(_drug_cache)))
         _drug_cache[cache_key] = (time.monotonic(), result)
@@ -180,10 +186,15 @@ def classify(image: Image.Image):
 
 
 def render(request: Request, **context):
+    selected = selected_items(request)[:MAX_SELECTED_ITEMS]
     return templates.TemplateResponse(
         request=request,
         name="photo.html",
-        context={**PAGE_CONTEXT, "model_ready": load_model() is not None, **context},
+        context={**PAGE_CONTEXT, "model_ready": load_model() is not None,
+                 "selected": selected, "max_selected_items": MAX_SELECTED_ITEMS,
+                 "photo_url": selection_url("/photo", selected),
+                 "search_url": selection_url("/", selected),
+                 "compare_url": selection_url("/compare", selected), **context},
     )
 
 
