@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} · 피부약 찾으세요</title>
   <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}">
+  <script src="{{ url_for('static', path='/selection.js') }}"></script>
 </head>
 <body>
   <header class="header">
     <a class="brand" href="/">피부약 찾으세요<span>일반의약품 정보</span></a>
     <nav aria-label="주요 메뉴">
       {% for key, href, label in [('photo', '/photo', '사진 분류'), ('search', '/', '약 검색'), ('compare', '/compare', '약 비교')] %}
-      <a href="{{ search_url if key == 'search' and search_url is defined else compare_url if key == 'compare' and compare_url is defined else href }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
+      <a href="{{ search_url if key == 'search' and search_url is defined else compare_url if key == 'compare' and compare_url is defined else photo_url if key == 'photo' and photo_url is defined else href }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
   </header>

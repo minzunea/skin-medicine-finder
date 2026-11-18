@@ -36,31 +36,24 @@
     layout.classList.toggle('sidebar-collapsed', collapsed);
   });
   const selected = {{ selected | tojson }};
-  async function run(target, url, options) {
-    const output = document.getElementById(target);
-    output.textContent = '확인 중입니다…';
-    output.setAttribute('aria-busy', 'true');
-    try {
-      const response = await fetch(url, options);
-      const html = await response.text();
-      if (!response.ok) throw new Error('request failed');
-      output.innerHTML = html;
-    } catch (_) { output.textContent = '검사를 완료하지 못했습니다. 다시 시도해 주세요.'; }
-    finally { output.removeAttribute('aria-busy'); }
-  }
   button.addEventListener('click', async () => {
     button.disabled = true;
-    const params = new URLSearchParams();
-    selected.forEach(item => params.append('item_seq', item));
-    const dur = new FormData();
-    selected.forEach(item => dur.append('item_seq', item));
-    dur.append('fragment', '1');
-    const query = new URLSearchParams(params); query.set('check', '1'); query.set('fragment', '1');
-    await Promise.allSettled([
-      run('duplicate-output', '/compare/duplicates?' + query),
-      run('dur-output', '/compare/contraindications', {method: 'POST', body: dur})
-    ]);
-    button.disabled = false;
+    const outputs = [document.getElementById('duplicate-output'), document.getElementById('dur-output')];
+    outputs.forEach(output => { output.textContent = '확인 중입니다…'; output.setAttribute('aria-busy', 'true'); });
+    const form = new FormData();
+    selected.forEach(item => form.append('item_seq', item));
+    try {
+      const response = await fetch('/compare/check', {method: 'POST', body: form});
+      if (!response.ok) throw new Error('request failed');
+      const result = await response.json();
+      outputs[0].innerHTML = result.duplicates;
+      outputs[1].innerHTML = result.dur;
+    } catch (_) {
+      outputs.forEach(output => { output.textContent = '검사를 완료하지 못했습니다. 다시 시도해 주세요.'; });
+    } finally {
+      outputs.forEach(output => output.removeAttribute('aria-busy'));
+      button.disabled = false;
+    }
   });
 })();
 </script>
