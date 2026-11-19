@@ -24,7 +24,7 @@ MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
 # - MODEL_REVISION: 사용할 모델 버전(태그). 바꾸면 로컬 파일 이름도 바뀌어 새 버전을 자동으로 받습니다.
 # - labels.json: 모델 출력 순서(class_names)와 한글 표시 이름(korean). 모델과 같은 버전을 함께 받습니다.
 HF_REPO = "Minzunea/skin-classifier"
-MODEL_REVISION = "v1"
+MODEL_REVISION = "v6_3class"
 HF_BASE = f"https://huggingface.co/{HF_REPO}/resolve/{MODEL_REVISION}"
 MODEL_PATH = MODEL_DIR / f"skin_classifier-{MODEL_REVISION}.onnx"
 LABELS_PATH = MODEL_DIR / f"labels-{MODEL_REVISION}.json"
@@ -108,7 +108,7 @@ def load_model():
 
 def classify(image: Image.Image):
     session, labels = load_model()
-    # 학습과 같은 전처리: 비율 무시 224×224 bicubic 리사이즈, 0~255 RGB 그대로 (EfficientNet 내부에서 정규화)
+    # 학습과 같은 전처리: 비율 무시 224×224 bicubic 리사이즈, 0~255 RGB 그대로 (정규화는 모델 내부에서)
     resized = image.convert("RGB").resize((IMAGE_SIZE, IMAGE_SIZE), Image.BICUBIC)
     batch = np.asarray(resized, dtype=np.float32)[np.newaxis, ...]
     probs = session.run(None, {session.get_inputs()[0].name: batch})[0][0]
