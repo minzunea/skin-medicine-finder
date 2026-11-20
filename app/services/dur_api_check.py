@@ -216,12 +216,12 @@ def load_dur_mapping():
             )
 
     for rule in data["compound_rules"]:
+        # A/I-only sides are valid source records with unresolved M mappings.
+        # Leave them to per-rule compilation instead of disabling all checks.
         if (
             not isinstance(rule, dict)
             or not isinstance(rule.get("left_m_codes"), list)
             or not isinstance(rule.get("right_m_codes"), list)
-            or not rule["left_m_codes"]
-            or not rule["right_m_codes"]
         ):
             raise DURMappingUnavailable(
                 "복합 DUR 규칙의 원료코드 구조가 올바르지 않습니다."
@@ -335,7 +335,11 @@ def evaluate_api_mapping(selected, drugs, metadata, mapping):
     unmapped_count = sum(
         1
         for row in mapping["skipped_rows"]
-        if row.get("reason") == "DUR 코드 또는 M 원료코드 미확인"
+        if row.get("reason") in {
+            "DUR 코드 또는 M 원료코드 미확인",
+            "DUR 성분코드 미확인",
+            "복합 DUR 구성성분 식별자 미확인",
+        }
     )
 
     if unmapped_count:

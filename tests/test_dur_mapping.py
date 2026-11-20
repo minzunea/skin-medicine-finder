@@ -2,10 +2,39 @@
 
 import unittest
 
-from app.services.dur_mapping import build_mapping
+from app.services.dur_mapping import build_compound_components, build_mapping
 
 
 class DURMappingTests(unittest.TestCase):
+    def test_unnamed_ori_identifiers_keep_compound_mapping_unresolved(self):
+        for identifier in ("M000003", "A000003", "I000003", "M000001"):
+            for name in ("", "   "):
+                with self.subTest(identifier=identifier, name=name):
+                    _, complete, issue = build_compound_components(
+                        "D000001", "기본성분", "복합",
+                        "[D000002]추가성분",
+                        "[M000001]기본성분/[M000002]추가성분/"
+                        f"[{identifier}]{name}",
+                        # A known identifier still needs its source name.
+                        {"M000003": {"D000001"}},
+                    )
+
+                    self.assertFalse(complete)
+                    self.assertIn(identifier, issue)
+
+    def test_unnamed_mix_components_keep_compound_mapping_unresolved(self):
+        for missing_code in ("D000003", "D000002"):
+            for name in ("", "   "):
+                with self.subTest(code=missing_code, name=name):
+                    _, complete, issue = build_compound_components(
+                        "D000001", "기본성분", "복합",
+                        f"[D000002]추가성분/[{missing_code}]{name}",
+                        "[M000001]기본성분/[M000002]추가성분",
+                    )
+
+                    self.assertFalse(complete)
+                    self.assertIn(missing_code, issue)
+
     def test_compound_source_fields_are_preserved(self):
         raw = {
             "source": "DUR fixture",
