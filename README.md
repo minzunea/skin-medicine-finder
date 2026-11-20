@@ -2,6 +2,8 @@
 
 팀 기능 연결의 기준과 병목 공유 방법은 [docs/integration.md](docs/integration.md)를 먼저 확인하세요. 확정 기준은 `main`의 문서와 구현이며, 진행·지원 요청은 Basecamp에 관련 이슈·PR 링크로 남깁니다.
 
+사진 중심 사용자 흐름의 설계 초안은 [사용자 흐름](docs/ux-flows.md)과 [화면 시안](docs/prototype/index.html)에서 확인할 수 있습니다.
+
 
 FastAPI 한 앱이 Jinja2로 HTML을 렌더링하고 CSS도 제공합니다. 별도 프론트 서버나 프론트 빌드 과정이 없습니다.
 

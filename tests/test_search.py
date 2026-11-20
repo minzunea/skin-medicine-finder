@@ -49,6 +49,35 @@ class SearchRequests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(f"/drug/{TYLENOL}", body)
         self.assertNotIn("판콜에이내복액", body)
 
+    async def test_compare_shows_selected_names_and_single_check_button(self):
+        body = await self.get(f"/compare?item_seq={TYLENOL}&item_seq={PANKOL}")
+        self.assertIn("타이레놀정500밀리그람", body)
+        self.assertIn("판콜에이내복액", body)
+        self.assertIn('id="compare-run"', body)
+        self.assertLess(body.index("동일성분 중복 확인"), body.index("병용금기 확인"))
+
+    async def test_duplicate_fragment_shows_result_without_full_page(self):
+        from app.services.ingredient_data import SAMPLE_DRUGS
+        with patch("app.features.duplicates.fetch_selected_drugs", return_value=(
+            {TYLENOL: SAMPLE_DRUGS[TYLENOL], PANKOL: SAMPLE_DRUGS[PANKOL]},
+            {"sample": True, "issues": []},
+        )):
+            body = await self.get(f"/compare/duplicates?item_seq={TYLENOL}&item_seq={PANKOL}&check=1&fragment=1")
+        self.assertIn("아세트아미노펜", body)
+        self.assertIn("같은 성분이 들어 있어요", body)
+        self.assertIn("총 함량: 확인할 수 없음", body)
+        self.assertNotIn("<!doctype html>", body)
+
+    async def test_pagination_keeps_selected_medicine(self):
+        drugs = [{"itemSeq": str(1000 + i), "itemName": f"제품{i}", "efcyQesitm": "습진"} for i in range(35)]
+        with patch.object(search, "SAMPLE_DRUGS", drugs):
+            first = await self.get("/?q=습진&by=symptom&item_seq=1000")
+            second = await self.get("/?q=습진&by=symptom&item_seq=1000&page=2")
+        self.assertIn("page=2", first)
+        self.assertIn("제품30", second)
+        self.assertNotIn('>제품1</a>', second)
+        self.assertIn("item_seq=1000", second)
+
     # 증상 검색: 효능 필드 기준
     async def test_symptom_search_uses_efficacy_field(self):
         self.assertIn("두통", search.SAMPLE_DRUGS[0]["efcyQesitm"])
@@ -89,7 +118,9 @@ class SearchRequests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("판콜에이내복액", body)
         for label in ("효능", "용법", "보관법"):
             self.assertIn(label, body)
-        self.assertIn(f"/?item_seq={PANKOL}", body)
+        self.assertIn(f'name="item_seq" value="{PANKOL}"', body)
+        self.assertIn('id="detail-select"', body)
+        self.assertIn('id="detail-selected-list"', body)
         self.assertIn("찾지 못했습니다", await self.get("/drug/999999999"))
 
     # 없는 코드는 표시만 하고 캐시 안 함
@@ -108,7 +139,7 @@ class SearchRequests(unittest.IsolatedAsyncioTestCase):
     async def test_detail_offers_removal_when_already_selected(self):
         body = await self.get(f"/drug/{PANKOL}?item_seq={PANKOL}")
         self.assertIn("선택 해제", body)
-        self.assertNotIn("비교 목록에 추가", body)
+        self.assertRegex(body, r'id="detail-select"[^>]*>선택 해제</button>')
 
     async def test_detail_page_top_nav_keeps_selection(self):
         # 상세 화면 본문의 "검색으로 돌아가기"뿐 아니라 상단 nav의 "약 검색" 메뉴도
