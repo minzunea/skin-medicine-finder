@@ -10,8 +10,9 @@ OUTPUT_PATH = Path("data/dur/dur_mapping.json")
 
 M_CODE_PATTERN = re.compile(r"\[(M\d+)\]")
 IDENTIFIER_PATTERN = re.compile(r"\[([A-Z]\d+)\]")
-IDENTIFIER_ENTRY_PATTERN = re.compile(r"\[([A-Z]\d+)\]\s*([^/\[\]]+)")
-DUR_COMPONENT_PATTERN = re.compile(r"\[(D\d+)\]\s*([^/\[\]]+)")
+# Keep unnamed tokens so the builder can reject an incomplete source rule.
+IDENTIFIER_ENTRY_PATTERN = re.compile(r"\[([A-Z]\d+)\]\s*([^/\[\]]*)")
+DUR_COMPONENT_PATTERN = re.compile(r"\[(D\d+)\]\s*([^/\[\]]*)")
 
 # DUR API의 실제 규칙 행에서 확인된 한글 표기 차이만 명시적으로 정규화한다.
 # 염/에스터 형태를 일반적으로 제거하거나 추정하는 규칙은 두지 않는다.
@@ -58,8 +59,7 @@ def extract_identifier_entries(value):
     for match in IDENTIFIER_ENTRY_PATTERN.finditer(value):
         code = match.group(1).strip()
         name = re.sub(r"\s+", " ", match.group(2)).strip()
-        if code and name:
-            entries.append({"code": code, "name": name})
+        entries.append({"code": code, "name": name})
     return entries
 
 
@@ -126,8 +126,7 @@ def _extract_dur_components(value):
         korean = re.search(r"\(([^()]*)\)\s*$", label)
         name = korean.group(1).strip() if korean else label
 
-        if code and name:
-            components.append({"dur_code": code, "name": name})
+        components.append({"dur_code": code, "name": name})
     return components
 
 
@@ -223,6 +222,10 @@ def build_compound_components(
                 "복합 유형이지만 추가 구성성분 D 코드와 명칭을 해석하지 못했습니다."
             )
         for extra in extra_components:
+            if not extra["name"]:
+                return [], False, (
+                    f"추가 구성성분 {extra['dur_code']}의 명칭이 없습니다."
+                )
             if extra["dur_code"] == dur_code:
                 return [], False, (
                     "기본 DUR 성분과 추가 구성성분 코드가 중복됩니다."
@@ -250,6 +253,11 @@ def build_compound_components(
     component_codes = {component["dur_code"] for component in components}
 
     for entry in entries:
+        if not entry["name"]:
+            unmatched.append(
+                f"ORI 원료 식별자 '{entry['code']}'의 명칭이 없습니다."
+            )
+            continue
         matched_code = None
         issue = None
         known_codes = (
