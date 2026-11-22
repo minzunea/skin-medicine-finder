@@ -1,7 +1,9 @@
 import asyncio
+import base64
 import http.client
 import io
 import json
+import re
 import struct
 import tempfile
 import threading
@@ -74,7 +76,7 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.status_code, 200)
                 for label in ["여드름", "60.0%"]:
                     self.assertIn(label, response.text)
-                self.assertIn("data:" + mime + ";base64,", response.text)
+                self.assertIn("data:image/jpeg;base64,", response.text)  # 미리보기는 항상 JPEG 축소본
                 self.assertIn("의학적 진단이 아닙니다", response.text)
 
     async def test_uncertainty_threshold(self):
@@ -93,7 +95,7 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("습진·접촉피부염", response.text)
         self.assertIn("35.0%", response.text)
         self.assertIn("병원에서 진료", response.text)
-        self.assertIn("data:image/png;base64,", response.text)
+        self.assertIn("data:image/jpeg;base64,", response.text)
 
     async def test_photo_result_links_selected_medicine_to_existing_search(self):
         self.classify.return_value = [{"cls": "acne", "label": "여드름", "prob": 0.8}]
@@ -160,10 +162,22 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
                 release.set()
                 await first
 
-    async def test_preview_uses_decoded_format(self):
-        response = await self.upload(image_bytes("JPEG"), "image/png")
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("data:image/jpeg;base64,", response.text)
+    async def test_format_is_judged_by_content_not_content_type(self):
+        # 진짜 JPEG인데 브라우저·앱이 꼬리표를 엉뚱하게 보내도 분류함
+        for mime in ["image/png", "application/octet-stream"]:
+            with self.subTest(mime=mime):
+                response = await self.upload(image_bytes("JPEG"), mime)
+                self.assertIn("60.0%", response.text)
+
+    async def test_large_jpeg_is_decoded_smaller_and_preview_is_thumbnail(self):
+        data = io.BytesIO()
+        Image.new("RGB", (4000, 3000), (200, 100, 100)).save(data, format="JPEG")
+        response = await self.upload(data.getvalue(), "image/jpeg")
+        self.assertIn("60.0%", response.text)
+        decoded = self.classify.call_args[0][0]
+        self.assertEqual(decoded.size, (2000, 1500))  # 1/2로 풀림: 1024px 이상 남기는 가장 작은 크기
+        preview = re.search(r'data:image/jpeg;base64,([^"]+)', response.text).group(1)
+        self.assertEqual(Image.open(io.BytesIO(base64.b64decode(preview))).size, (640, 480))
 
     async def test_forged_content_type_rejects_gif_and_bmp(self):
         for format in ["GIF", "BMP"]:
@@ -173,12 +187,10 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("JPEG 또는 PNG 사진만", response.text)
         self.classify.assert_not_called()
 
-    async def test_broken_and_oversized_pixel_images_show_error(self):
-        for data in [b"not an image", oversized_pixel_png()]:
-            with self.subTest(bytes=len(data)):
-                response = await self.upload(data)
-                self.assertEqual(response.status_code, 200)
-                self.assertIn("사진 파일을 읽을 수 없습니다", response.text)
+    async def test_broken_image_shows_error(self):
+        response = await self.upload(b"not an image")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("사진 파일을 읽을 수 없습니다", response.text)
         self.classify.assert_not_called()
 
     async def test_multi_picture_jpeg_is_accepted(self):
@@ -186,9 +198,12 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("60.0%", response.text)
         self.assertIn("data:image/jpeg;base64,", response.text)
 
-    async def test_too_many_pixels_rejected_before_decoding(self):
-        response = await self.upload(oversized_pixel_png(8000, 8000))  # 6400만 화소, 파일은 몇 바이트
-        self.assertIn("사진 해상도가 너무 큽니다", response.text)
+    async def test_png_with_too_many_pixels_rejected_before_decoding(self):
+        # 파일은 몇 바이트지만 풀면 수백 MB: 6400만, 2억 화소
+        for width, height in [(8000, 8000), (20000, 10000)]:
+            with self.subTest(pixels=width * height):
+                response = await self.upload(oversized_pixel_png(width, height))
+                self.assertIn("PNG 사진의 해상도가 너무 큽니다", response.text)
         self.classify.assert_not_called()
 
     async def test_label_mismatch_and_missing_model_show_one_notice(self):
@@ -199,14 +214,12 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
             response = await self.upload(image_bytes())
         self.assertEqual(response.text.count("분류 모델을 내려받지 못했습니다"), 1)
 
-    async def test_missing_wrong_mime_and_oversized_uploads(self):
+    async def test_missing_and_oversized_uploads(self):
         response = await self.client.post("/photo")
         self.assertIn("사진을 선택해 주세요", response.text)
-        response = await self.upload(image_bytes(), "application/octet-stream")
-        self.assertIn("JPEG 또는 PNG 사진만", response.text)
         response = await self.upload(b"x" * (photo.MAX_UPLOAD_BYTES + 1))
         self.assertEqual(response.status_code, 200)
-        self.assertIn("10MB 이하의 사진만", response.text)
+        self.assertIn("50MB 이하의 사진만", response.text)
         self.classify.assert_not_called()
 
     async def assert_other_route_responds_during(self, target_name, return_value):
