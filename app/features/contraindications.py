@@ -196,7 +196,7 @@ async def check_contraindications(request: Request):
 
     return templates.TemplateResponse(
         request=request,
-        name="compare/contraindications.html",
+        name="compare/dur_result.html" if form.get("fragment") == "1" else "compare/contraindications.html",
         context={"result": result},
     )
 

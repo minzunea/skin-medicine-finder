@@ -5,56 +5,137 @@
 {% endif %}
 {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
 
+<div id="search-workspace" class="search-workspace">
 <section class="panel" aria-labelledby="search-heading">
   <h2 id="search-heading">약 찾기</h2>
+  {% if selected %}<p>사용 중인 약을 검색해 선택한 뒤 약 비교에서 확인하세요.</p>{% endif %}
   <form method="get" action="/">
     {% for item_seq in selected %}<input type="hidden" name="item_seq" value="{{ item_seq }}">{% endfor %}
-    <label for="query">약 이름 또는 증상 키워드</label>
+    <fieldset class="search-mode"><legend>검색 기준</legend>
+      <label><input type="radio" name="by" value="name" {% if by == 'name' %}checked{% endif %}> 약 이름</label>
+      <label><input type="radio" name="by" value="symptom" {% if by == 'symptom' %}checked{% endif %}> 증상·효능</label>
+    </fieldset>
+    <label for="query">검색어</label>
     <div class="input-row">
-      <select name="by" aria-label="검색 기준">
-        <option value="name" {% if by == 'name' %}selected{% endif %}>약 이름</option>
-        <option value="symptom" {% if by == 'symptom' %}selected{% endif %}>증상·효능</option>
-      </select>
       <input id="query" name="q" type="search" value="{{ query }}" placeholder="예: 타이레놀, 두통">
-      <button type="submit">검색</button>
+      <button class="action" type="submit">검색</button>
     </div>
   </form>
 
   {% if query and not error %}
-  <p role="status">검색 결과 {{ total }}건{% if total > matches|length %} · 처음 {{ matches|length }}건만 표시합니다. 검색어를 더 구체적으로 입력해 주세요.{% endif %}</p>
+  <p role="status">검색 결과 {{ total }}건 · {{ page_number }}페이지</p>
   {% if matches %}
-  <ul>
+  <ul class="search-results">
     {% for drug in matches %}
-    <li>
-      <a href="{{ drug.detail_url }}">{{ drug.name }}</a>
-      {% if drug.company %}<small>{{ drug.company }}</small>{% endif %}
+    <li class="search-result {% if drug.selected %}is-selected{% endif %}" data-code="{{ drug.item_seq }}" data-name="{{ drug.name }}">
+      <div><a class="search-drug-name" href="{{ drug.detail_url }}" aria-label="{{ drug.name }} 상세 보기">{{ drug.name }} <span class="drug-detail-link" aria-hidden="true">상세 보기 →</span></a>
+      {% if drug.company %}<small>{{ drug.company }}</small>{% endif %}</div>
       {% if drug.selected %}
-      <span>선택됨</span>
+      <a data-selection class="search-selected" href="{{ drug.remove_url }}" aria-label="{{ drug.name }} 선택 해제">✓ 선택됨</a>
       {% elif selected|length >= max_selected_items %}
-      <span>선택 상한 {{ max_selected_items }}개 도달</span>
+      <a data-selection class="search-select" aria-disabled="true" href="{{ drug.select_url }}" aria-label="{{ drug.name }} 선택">선택</a>
       {% else %}
-      <a href="{{ drug.select_url }}" aria-label="{{ drug.name }} 선택">선택</a>
+      <a data-selection class="search-select" href="{{ drug.select_url }}" aria-label="{{ drug.name }} 선택">선택</a>
       {% endif %}
     </li>
     {% endfor %}
   </ul>
+  <nav aria-label="검색 결과 페이지">
+    {% if prev_url %}<a href="{{ prev_url }}">이전</a>{% endif %}
+    {% if next_url %}<a href="{{ next_url }}">다음</a>{% endif %}
+  </nav>
   {% else %}
   <div class="empty">검색 결과가 없습니다. 다른 검색어나 기준을 사용해 보세요.</div>
   {% endif %}
   {% endif %}
 </section>
 
-<section class="panel" aria-labelledby="selection-heading">
-  <h2 id="selection-heading">선택한 약 ({{ selected|length }}/{{ max_selected_items }})</h2>
+<aside class="selection-panel" aria-labelledby="selection-heading" aria-live="polite">
+  <div class="search-selection-head"><h2 id="selection-heading">선택한 약 ({{ selected|length }}/{{ max_selected_items }})</h2><span id="search-selection-count" class="search-selection-count" aria-hidden="true">{{ selected|length }}</span><button type="button" class="sidebar-toggle" id="search-sidebar-toggle" aria-expanded="true" aria-label="선택한 약 접기">›</button></div>
   {% if selected_drugs %}
-  <ul>
-    {% for drug in selected_drugs %}
-    <li>{{ drug.name }} <a href="{{ drug.remove_url }}" aria-label="{{ drug.name }} 제거">제거</a></li>
-    {% endfor %}
+  <ul class="selected-list">
+    {% for drug in selected_drugs %}<li data-code="{{ drug.item_seq }}">{{ drug.name }} <a data-selection href="{{ drug.remove_url }}" aria-label="{{ drug.name }} 제거">✕</a></li>{% endfor %}
   </ul>
-  <p><a href="{{ compare_url }}">선택한 약 비교하기</a></p>
-  {% else %}
-  <div class="empty">검색 결과에서 비교할 약을 선택하세요.</div>
-  {% endif %}
-</section>
+  {% if selected|length >= 2 %}<a class="action-link selection-action" href="{{ compare_url }}">선택한 약 비교하기 →</a>{% else %}<p class="muted selection-action">비교할 약을 하나 더 선택해 주세요.</p>{% endif %}
+  {% else %}<p class="muted selection-action">검색 결과에서 비교할 약을 선택하세요.</p>{% endif %}
+</aside>
+</div>
+<p id="selection-status" class="muted" role="status" aria-live="polite"></p>
+<script>
+(() => {
+  const workspace = document.getElementById('search-workspace');
+  const status = document.getElementById('selection-status');
+  const maximum = {{ max_selected_items }};
+  const toggle = document.getElementById('search-sidebar-toggle');
+  const count = document.getElementById('search-selection-count');
+  workspace.classList.add('sidebar-collapsed');
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-label', '선택한 약 펼치기');
+  toggle.textContent = '‹';
+  toggle.addEventListener('click', () => {
+    const collapsed = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.setAttribute('aria-label', (collapsed ? '선택한 약 펼치기' : '선택한 약 접기') + `, ${count.textContent}개 선택됨`);
+    toggle.textContent = collapsed ? '‹' : '›';
+    workspace.classList.toggle('sidebar-collapsed', collapsed);
+  });
+  const selection = new MedicineSelection({{ selected_drugs | tojson }}.map(item => ({code: item.item_seq, name: item.name})), maximum);
+  const withSelection = (url, values) => selection.url(url, values);
+  function refresh() {
+    const codes = new Set(selection.items.map(item => item.code));
+    count.textContent = selection.items.length;
+    toggle.setAttribute('aria-label', (toggle.getAttribute('aria-expanded') === 'true' ? '선택한 약 접기' : '선택한 약 펼치기') + `, ${selection.items.length}개 선택됨`);
+    const panel = workspace.querySelector('.selection-panel');
+    panel.querySelector('h2').textContent = `선택한 약 (${selection.items.length}/${maximum})`;
+    let list = panel.querySelector('.selected-list');
+    if (!list) { list = document.createElement('ul'); list.className = 'selected-list'; panel.append(list); }
+    list.replaceChildren();
+    for (const item of selection.items) {
+      const li = document.createElement('li');
+      li.append(document.createTextNode(item.name + ' '));
+      const remove = document.createElement('a');
+      remove.href = withSelection(location.href, selection.items.filter(entry => entry.code !== item.code));
+      remove.dataset.selection = ''; remove.dataset.code = item.code;
+      remove.setAttribute('aria-label', item.name + ' 제거'); remove.textContent = '✕';
+      li.append(remove); list.append(li);
+    }
+    panel.querySelectorAll('.selection-action').forEach(node => node.remove());
+    const action = document.createElement(selection.items.length >= 2 ? 'a' : 'p');
+    action.className = selection.items.length >= 2 ? 'action-link selection-action' : 'muted selection-action';
+    if (selection.items.length >= 2) { action.href = withSelection('/compare', selection.items); action.textContent = '선택한 약 비교하기 →'; }
+    else { action.textContent = selection.items.length ? '비교할 약을 하나 더 선택해 주세요.' : '검색 결과에서 비교할 약을 선택하세요.'; }
+    panel.append(action);
+    workspace.querySelectorAll('.search-result').forEach(card => {
+      const code = card.dataset.code;
+      card.classList.toggle('is-selected', codes.has(code));
+      let control = card.querySelector('[data-selection]');
+      if (!control) return;
+      const active = codes.has(code);
+      control.className = active ? 'search-selected' : 'search-select';
+      control.textContent = active ? '✓ 선택됨' : '선택';
+      control.setAttribute('aria-label', card.dataset.name + (active ? ' 선택 해제' : ' 선택'));
+      control.href = withSelection(location.href, active ? selection.items.filter(item => item.code !== code) : [...selection.items, {code, name: card.dataset.name}]);
+      control.setAttribute('aria-disabled', !active && selection.items.length >= maximum ? 'true' : 'false');
+    });
+    const form = workspace.querySelector('form');
+    form.querySelectorAll('input[name="item_seq"]').forEach(input => input.remove());
+    selection.items.forEach(item => { const input = document.createElement('input'); input.type = 'hidden'; input.name = 'item_seq'; input.value = item.code; form.append(input); });
+    selection.updateLinks('.header nav a, #search-workspace .search-drug-name, #search-workspace nav a');
+    history.replaceState(null, '', withSelection(location.href, selection.items));
+  }
+  workspace.addEventListener('click', event => {
+    const link = event.target.closest('a[data-selection]');
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const card = link.closest('.search-result');
+    const code = card ? card.dataset.code : link.dataset.code || link.closest('li').dataset.code;
+    const existing = selection.items.some(item => item.code === code);
+    if (!existing && selection.items.length >= maximum) { status.textContent = `최대 ${maximum}개까지 선택할 수 있습니다.`; return; }
+    selection.toggle(existing ? code : {code, name: card.dataset.name});
+    refresh();
+    status.textContent = existing ? '선택한 약을 제거했습니다.' : '약을 선택했습니다.';
+  });
+  refresh();
+})();
+</script>
 {% endblock %}
