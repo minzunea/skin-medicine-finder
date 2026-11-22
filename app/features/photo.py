@@ -1,20 +1,26 @@
 import base64
+import hashlib
 import http.client
 import io
 import json
 import tempfile
 import time
 import urllib.request
+from urllib.parse import quote, urlencode
 from pathlib import Path
 from threading import Lock
 
 import numpy as np
 import onnxruntime as ort
+import httpx
 from fastapi import APIRouter, File, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from PIL import Image, UnidentifiedImageError
 
 from app.views import templates
+from app.features import search
+from app.schemas import MAX_SELECTED_ITEMS
+from app.services.selection import selected_items, selection_url
 
 router = APIRouter()
 
@@ -24,7 +30,7 @@ MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
 # - MODEL_REVISION: 사용할 모델 버전(태그). 바꾸면 로컬 파일 이름도 바뀌어 새 버전을 자동으로 받습니다.
 # - labels.json: 모델 출력 순서(class_names)와 한글 표시 이름(korean). 모델과 같은 버전을 함께 받습니다.
 HF_REPO = "Minzunea/skin-classifier"
-MODEL_REVISION = "v1"
+MODEL_REVISION = "v6_3class"
 HF_BASE = f"https://huggingface.co/{HF_REPO}/resolve/{MODEL_REVISION}"
 MODEL_PATH = MODEL_DIR / f"skin_classifier-{MODEL_REVISION}.onnx"
 LABELS_PATH = MODEL_DIR / f"labels-{MODEL_REVISION}.json"
@@ -74,6 +80,79 @@ IMAGE_MIME_TYPES = {"JPEG": "image/jpeg", "MPO": "image/jpeg", "PNG": "image/png
 
 PAGE_CONTEXT = {"active": "photo", "title": "사진 분류", "description": "피부 사진의 분류 후보를 확인하는 공간입니다."}
 
+# PR #10의 검색어 연결을 사용한다. 정상 피부에는 검색을 연결하지 않는다.
+SEARCH_TERMS = {"acne": "여드름", "eczema_dermatitis": "습진", "insect_bite": "벌레", "urticaria": "두드러기", "urticaria_insect_bite": "두드러기"}
+PHOTO_RESULT_LIMIT = 5
+DRUG_CACHE_SECONDS = 7 * 24 * 60 * 60
+_drug_cache = {}
+_drug_cache_lock = Lock()
+
+
+def _search_api_page(term, api_page):
+    key_digest = hashlib.sha256(search.api_key().encode()).digest()
+    cache_key = (term, api_page, key_digest)
+    with _drug_cache_lock:
+        now = time.monotonic()
+        entry = _drug_cache.get(cache_key)
+        if entry and now - entry[0] < DRUG_CACHE_SECONDS:
+            return entry[1]
+    result = search.request_items("efcyQesitm=" + quote(term), page=api_page)
+    with _drug_cache_lock:
+        entry = _drug_cache.get(cache_key)
+        if entry and time.monotonic() - entry[0] < DRUG_CACHE_SECONDS:
+            return entry[1]
+        if len(_drug_cache) >= 128:
+            _drug_cache.pop(next(iter(_drug_cache)))
+        _drug_cache[cache_key] = (time.monotonic(), result)
+        return result
+
+
+def pagination(current, total):
+    visible = sorted({1, total, *range(max(1, current - 2), min(total, current + 2) + 1)})
+    pages = []
+    for number in visible:
+        if pages and number - pages[-1] > 1:
+            pages.append(None)
+        pages.append(number)
+    return pages
+
+
+def related_drugs(label_id, page=1):
+    term = SEARCH_TERMS.get(label_id)
+    if not term:
+        return None
+    result = {"term": term, "items": [], "total": 0, "sample": not bool(search.api_key()),
+              "error": None, "page": page, "label_id": label_id, "has_next": False}
+    try:
+        if search.api_key():
+            # 검색 API는 30건 단위로 제공하므로 페이지마다 가져온 뒤 5건씩 표시한다.
+            api_page = (page - 1) * PHOTO_RESULT_LIMIT // search.MAX_RESULTS + 1
+            offset = (page - 1) * PHOTO_RESULT_LIMIT % search.MAX_RESULTS
+            items, total = _search_api_page(term, api_page)
+            items = items[offset:offset + PHOTO_RESULT_LIMIT]
+        else:
+            items, total = search.sample_search("efcyQesitm", term)
+            items = items[(page - 1) * PHOTO_RESULT_LIMIT:page * PHOTO_RESULT_LIMIT]
+        result["items"] = [
+            {**item, "check_url": "/?" + urlencode({"item_seq": item["itemSeq"]})}
+            for item in items[:PHOTO_RESULT_LIMIT]
+        ]
+        result["total"] = total
+        result["has_next"] = page * PHOTO_RESULT_LIMIT < int(total)
+        page_count = (int(total) + PHOTO_RESULT_LIMIT - 1) // PHOTO_RESULT_LIMIT
+        result["pages"] = pagination(page, page_count) if page_count else []
+    except (httpx.HTTPError, ValueError, KeyError):
+        result["error"] = "약 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
+    return result
+
+
+@router.get("/photo/drugs", response_class=HTMLResponse)
+def drug_page(request: Request, label: str, page: int = 1):
+    if label not in SEARCH_TERMS or not 1 <= page <= 2000:
+        return HTMLResponse("잘못된 검색 요청입니다.", status_code=400)
+    return templates.TemplateResponse(request=request, name="photo_drugs.html",
+                                      context={"related": related_drugs(label, page)})
+
 
 _model = None
 _model_lock = Lock()
@@ -89,7 +168,10 @@ def load_model():
             download_model()
             if MODEL_PATH.exists() and LABELS_PATH.exists():
                 info = json.loads(LABELS_PATH.read_text(encoding="utf-8"))
-                labels = [info["korean"].get(name, name) for name in info["class_names"]]
+                labels = [
+                    {"cls": name, "label": info["korean"].get(name, name)}
+                    for name in info["class_names"]
+                ]
                 session = ort.InferenceSession(str(MODEL_PATH), providers=["CPUExecutionProvider"])
                 _model = (session, labels)
         return _model
@@ -97,21 +179,26 @@ def load_model():
 
 def classify(image: Image.Image):
     session, labels = load_model()
-    # 학습과 같은 전처리: 비율 무시 224×224 bicubic 리사이즈, 0~255 RGB 그대로 (EfficientNet 내부에서 정규화)
+    # 학습과 같은 전처리: 비율 무시 224×224 bicubic 리사이즈, 0~255 RGB 그대로 (정규화는 모델 내부에서)
     resized = image.convert("RGB").resize((IMAGE_SIZE, IMAGE_SIZE), Image.BICUBIC)
     batch = np.asarray(resized, dtype=np.float32)[np.newaxis, ...]
     probs = session.run(None, {session.get_inputs()[0].name: batch})[0][0]
     if len(probs) != len(labels):
         raise ValueError(f"모델 출력 {len(probs)}개, labels.json 라벨 {len(labels)}개")
     top = np.argsort(probs)[::-1][:TOP_K]
-    return [{"label": labels[i], "prob": float(probs[i])} for i in top]
+    return [{**labels[i], "prob": float(probs[i])} for i in top]
 
 
 def render(request: Request, **context):
+    selected = selected_items(request)[:MAX_SELECTED_ITEMS]
     return templates.TemplateResponse(
         request=request,
         name="photo.html",
-        context={**PAGE_CONTEXT, "model_ready": load_model() is not None, **context},
+        context={**PAGE_CONTEXT, "model_ready": load_model() is not None,
+                 "selected": selected, "max_selected_items": MAX_SELECTED_ITEMS,
+                 "photo_url": selection_url("/photo", selected),
+                 "search_url": selection_url("/", selected),
+                 "compare_url": selection_url("/compare", selected), **context},
     )
 
 
@@ -153,9 +240,12 @@ def predict(request: Request, image: UploadFile | None = File(None)):
     except ValueError:
         return render(request, error="모델과 labels.json이 맞지 않습니다. 같은 버전의 두 파일을 함께 넣어 주세요.")
     preview = f"data:{IMAGE_MIME_TYPES[picture.format]};base64,{base64.b64encode(data).decode()}"
+    uncertain = results[0]["prob"] < MIN_CONFIDENCE
+    related = None if uncertain else related_drugs(results[0].get("cls"))
     return render(
         request,
         results=results,
-        uncertain=results[0]["prob"] < MIN_CONFIDENCE,
+        uncertain=uncertain,
+        related=related,
         preview=preview,
     )

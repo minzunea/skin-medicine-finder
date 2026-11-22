@@ -1,7 +1,9 @@
 """선택한 품목의 허가 상세·주성분을 실시간 조회한다."""
 from datetime import date
+from concurrent.futures import ThreadPoolExecutor, wait
 import os
 import re
+import time
 from urllib.parse import unquote
 
 import httpx
@@ -64,8 +66,11 @@ def _normalized(value):
     return re.sub(r"\s+", "", str(value or "")).casefold()
 
 
-def _request_items(endpoint, filter_name, item_seq):
+def _request_items(endpoint, filter_name, item_seq, deadline=None):
     key = os.environ.get("MFDS_API_KEY", "")
+    timeout = TIMEOUT if deadline is None else min(TIMEOUT, deadline - time.monotonic())
+    if timeout <= 0:
+        raise IngredientSourceError("성분 조회 시간 제한을 초과했습니다.")
     response = httpx.get(
         endpoint,
         params={
@@ -75,7 +80,7 @@ def _request_items(endpoint, filter_name, item_seq):
             "type": "json",
             filter_name: item_seq,
         },
-        timeout=TIMEOUT,
+        timeout=timeout,
     )
     response.raise_for_status()
     try:
@@ -140,8 +145,12 @@ def _map_ingredients(detail, rows):
     return ingredients, complete
 
 
-def _fetch_drug(item_seq):
-    details = _request_items(DETAIL_ENDPOINT, "item_seq", item_seq)
+def _fetch_drug(item_seq, deadline=None):
+    def request(endpoint, name):
+        return (_request_items(endpoint, name, item_seq) if deadline is None
+                else _request_items(endpoint, name, item_seq, deadline=deadline))
+
+    details = request(DETAIL_ENDPOINT, "item_seq")
     if len(details) != 1 or not str(details[0].get("ITEM_NAME") or "").strip():
         return Drug(item_seq, item_seq, (), False), {
             "item_seq": item_seq,
@@ -150,7 +159,7 @@ def _fetch_drug(item_seq):
         }
 
     detail = details[0]
-    rows = _request_items(INGREDIENT_ENDPOINT, "Item_seq", item_seq)
+    rows = request(INGREDIENT_ENDPOINT, "Item_seq")
     ingredients, complete = _map_ingredients(detail, rows)
     drug = Drug(item_seq, str(detail["ITEM_NAME"]).strip(), ingredients, complete)
     if complete:
@@ -162,7 +171,7 @@ def _fetch_drug(item_seq):
     }
 
 
-def fetch_selected_drugs(item_seqs):
+def fetch_selected_drugs(item_seqs, timeout_seconds=None):
     """선택 품목만 조회해 비교 자료와 품목별 확인 상태를 반환한다."""
     load_local_settings()
     selected = list(dict.fromkeys(item_seqs))
@@ -190,9 +199,10 @@ def fetch_selected_drugs(item_seqs):
 
     drugs = {}
     issues = []
-    for item_seq in selected:
+
+    def fetch(item_seq, deadline=None):
         try:
-            drug, issue = _fetch_drug(item_seq)
+            drug, issue = _fetch_drug(item_seq) if deadline is None else _fetch_drug(item_seq, deadline)
         except (httpx.HTTPError, IngredientSourceError, KeyError, TypeError):
             drug = Drug(item_seq, item_seq, (), False)
             issue = {
@@ -200,6 +210,28 @@ def fetch_selected_drugs(item_seqs):
                 "kind": "source_error",
                 "message": "공식 API 조회 또는 응답 검증에 실패했습니다.",
             }
+        return drug, issue
+
+    if timeout_seconds is None or not selected:
+        results = {item_seq: fetch(item_seq) for item_seq in selected}
+    else:
+        deadline = time.monotonic() + timeout_seconds
+        pool = ThreadPoolExecutor(max_workers=min(len(selected), 5))
+        futures = {pool.submit(fetch, item_seq, deadline): item_seq for item_seq in selected}
+        try:
+            done, pending = wait(futures, timeout=max(0, deadline - time.monotonic()))
+            results = {futures[future]: future.result() for future in done}
+            for future in pending:
+                item_seq = futures[future]
+                future.cancel()
+                results[item_seq] = (Drug(item_seq, item_seq, (), False), {
+                    "item_seq": item_seq, "kind": "timeout", "message": "성분 조회 시간 제한을 초과했습니다.",
+                })
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+
+    for item_seq in selected:
+        drug, issue = results[item_seq]
         drugs[item_seq] = drug
         if issue:
             issues.append(issue)
