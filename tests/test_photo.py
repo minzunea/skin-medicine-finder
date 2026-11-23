@@ -179,6 +179,17 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
         preview = re.search(r'data:image/jpeg;base64,([^"]+)', response.text).group(1)
         self.assertEqual(Image.open(io.BytesIO(base64.b64decode(preview))).size, (640, 480))
 
+    async def test_preview_applies_exif_rotation_but_model_input_does_not(self):
+        # 휴대폰 세로 사진: 가로로 저장하고 EXIF Orientation=6(시계 방향 90도 회전)으로 표시
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        data = io.BytesIO()
+        Image.new("RGB", (400, 200), (200, 100, 100)).save(data, format="JPEG", exif=exif)
+        response = await self.upload(data.getvalue(), "image/jpeg")
+        preview = re.search(r'data:image/jpeg;base64,([^"]+)', response.text).group(1)
+        self.assertEqual(Image.open(io.BytesIO(base64.b64decode(preview))).size, (200, 400))
+        self.assertEqual(self.classify.call_args[0][0].size, (400, 200))  # 학습 때처럼 회전 없이
+
     async def test_forged_content_type_rejects_gif_and_bmp(self):
         for format in ["GIF", "BMP"]:
             with self.subTest(format=format):
