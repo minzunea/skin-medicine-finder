@@ -15,7 +15,7 @@ import onnxruntime as ort
 import httpx
 from fastapi import APIRouter, File, Request, UploadFile
 from fastapi.responses import HTMLResponse
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.views import templates
 from app.features import search
@@ -244,8 +244,9 @@ def predict(request: Request, image: UploadFile | None = File(None)):
         results = classify(picture)
     except ValueError:
         return render(request, error="모델과 labels.json이 맞지 않습니다. 같은 버전의 두 파일을 함께 넣어 주세요.")
-    # 원본을 그대로 넣으면 50MB 사진의 응답이 약 67MB가 되므로 축소본을 보여 줌
-    thumbnail = picture.convert("RGB")
+    # 원본을 그대로 넣으면 50MB 사진의 응답이 약 67MB가 되므로 축소본을 보여 줌.
+    # 재인코딩하면 EXIF 회전 정보가 빠지므로 미리보기에만 회전을 적용(모델 입력은 학습과 같게 회전 없이 유지).
+    thumbnail = ImageOps.exif_transpose(picture).convert("RGB")
     thumbnail.thumbnail((PREVIEW_SIZE, PREVIEW_SIZE))
     buffer = io.BytesIO()
     thumbnail.save(buffer, format="JPEG", quality=85)
