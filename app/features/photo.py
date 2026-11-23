@@ -29,7 +29,7 @@ MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
 # - MODEL_REVISION: 사용할 모델 버전(태그). 바꾸면 로컬 파일 이름도 바뀌어 새 버전을 자동으로 받습니다.
 # - labels.json: 모델 출력 순서(class_names)와 한글 표시 이름(korean). 모델과 같은 버전을 함께 받습니다.
 HF_REPO = "Minzunea/skin-classifier"
-MODEL_REVISION = "v6_3class"
+MODEL_REVISION = "v9_4class"
 HF_BASE = f"https://huggingface.co/{HF_REPO}/resolve/{MODEL_REVISION}"
 MODEL_PATH = MODEL_DIR / f"skin_classifier-{MODEL_REVISION}.onnx"
 LABELS_PATH = MODEL_DIR / f"labels-{MODEL_REVISION}.json"
