@@ -112,6 +112,46 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
             await self.upload(image_bytes())
         lookup.assert_not_called()
 
+    async def test_insect_bite_uses_specific_term_and_shows_efficacy_and_source(self):
+        self.classify.return_value = [{"cls": "insect_bite", "label": "벌레 물림", "prob": 0.85}]
+        long_efficacy = "이 약은 습진, 피부염, 땀띠, 옻 등에 의한 피부염, 가려움, 벌레물린데, 두드러기에 사용합니다. " + ("안내 " * 30)
+        with patch.object(photo.search, "api_key", return_value="test"), patch.object(
+            photo.search,
+            "request_items",
+            return_value=([{"itemSeq": "199201236", "itemName": "물린디액", "entpName": "신신제약(주)", "efcyQesitm": long_efficacy}], 67),
+        ) as request:
+            response = await self.upload(image_bytes())
+        self.assertEqual(unquote(request.call_args[0][0]), "efcyQesitm=벌레물린데")
+        self.assertIn("표시 순서는 추천 순위가 아니며", response.text)
+        self.assertIn("출처: 식품의약품안전처 e약은요", response.text)
+        self.assertIn("이 약은 습진, 피부염", response.text)
+        self.assertIn("…", response.text)
+
+    async def test_photo_drugs_distinguishes_empty_and_error_states(self):
+        with patch.object(photo.search, "api_key", return_value="test"), patch.object(
+            photo.search, "request_items", return_value=([], 0)
+        ):
+            empty_response = await self.client.get("/photo/drugs?label=insect_bite&page=1")
+        self.assertEqual(empty_response.status_code, 200)
+        self.assertIn("관련 약 검색 결과가 없습니다.", empty_response.text)
+        self.assertNotIn('role="alert"', empty_response.text)
+
+        photo._drug_cache.clear()
+        with patch.object(photo.search, "api_key", return_value="test"), patch.object(
+            photo.search, "request_items", side_effect=httpx.ConnectError("boom")
+        ):
+            error_response = await self.client.get("/photo/drugs?label=insect_bite&page=1")
+        self.assertEqual(error_response.status_code, 200)
+        self.assertIn('role="alert"', error_response.text)
+        self.assertIn("약 정보를 불러오지 못했습니다.", error_response.text)
+
+    async def test_normal_skin_result_skips_drug_search(self):
+        self.classify.return_value = [{"cls": "normal", "label": "정상 피부", "prob": 0.9}]
+        with patch.object(photo.search, "request_items") as request:
+            response = await self.upload(image_bytes())
+        request.assert_not_called()
+        self.assertIn("이 분류 결과에 연결된 약 검색이 없습니다.", response.text)
+
     async def test_photo_drug_pagination_uses_same_cards_across_api_pages(self):
         def api(*args, page=1):
             return ([{"itemSeq": str(i), "itemName": f"제품{i}"}

@@ -187,3 +187,4 @@ button:focus-visible, input:focus-visible { outline: 3px solid #26765a; outline-
 .search-drug-name::after { content: ''; position: absolute; inset: 0; }
 .search-result .search-select, .search-result .search-selected { position: relative; z-index: 1; }
 .search-result .drug-detail-link { display: block; }
+.drug-efficacy { margin: 4px 0 0; font-size: 13px; color: #506158; overflow-wrap: anywhere; }
