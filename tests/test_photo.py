@@ -433,6 +433,36 @@ class ModelDownloads(unittest.TestCase):
                     fetch.assert_called_once()
                     self.assertEqual(list(root.iterdir()), [])
 
+    def test_replace_refused_after_other_download_published_is_not_failure(self):
+        # Windows: 다른 요청이 먼저 완성본을 올린 직후 같은 경로로의 replace가 권한 오류로 거부됨
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                pass
+
+            def read(self):
+                return b"complete model"
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "model.onnx"
+
+            def refuse_replace(tmp, target):
+                Path(target).write_bytes(b"complete model")  # 다른 요청이 먼저 공개함
+                raise PermissionError("access denied")
+
+            with (
+                patch.object(photo, "MODEL_DIR", root),
+                patch.object(photo, "_last_download_failure", None),
+                patch.object(photo.urllib.request, "urlopen", return_value=Response()),
+                patch.object(Path, "replace", refuse_replace),
+            ):
+                photo.download("http://test", path)
+                self.assertIsNone(photo._last_download_failure)
+            self.assertEqual(list(root.iterdir()), [path])
+
 
 class Preprocessing(unittest.TestCase):
     def test_classify_feeds_training_shaped_input(self):
