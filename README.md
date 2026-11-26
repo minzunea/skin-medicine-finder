@@ -102,10 +102,10 @@ python -m uvicorn app.main:app --reload
 **병용금기** (`app/services/dur_api_check.py`, `compare/dur_result.html`)
 - 식약처 DUR 성분정보 병용금기 API로 만든 `data/dur/dur_mapping.json`으로 단일·복합 규칙을 판정합니다.
 - 판정할 수 없는 규칙이 남으면 검사 완료로 표시하지 않습니다. 함량·용량 조건은 판정하지 않습니다.
-- 자료 재생성 방법과 복합 규칙 판정 조건은 [docs/DUR_SETUP.md](docs/DUR_SETUP.md)에 있습니다. 현재 저장소의 매핑 파일은 이전 형식이라 복합 규칙은 모두 미확인으로 표시됩니다.
+- 자료 재생성 방법과 복합 규칙 판정 조건은 [docs/DUR_SETUP.md](docs/DUR_SETUP.md)에 있습니다. 현재 매핑(2026-11-26 생성)은 복합 규칙 706건 중 458건을 판정할 수 있고, 나머지 248건은 미확인으로 표시됩니다.
 
 ```powershell
-python scripts/fetch_dur_api.py
+python -m scripts.fetch_dur_api
 python -c "from app.services.dur_mapping import main; main()"
 python -m unittest discover -s tests -p "test_dur*.py" -v
 ```
