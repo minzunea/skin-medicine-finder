@@ -9,7 +9,7 @@
 - 화면: `/compare`에서 **검사하기** → `POST /compare/check` → `app/templates/compare/dur_result.html`
 - 테스트: `tests/test_dur_api_check.py`, `tests/test_dur_mapping.py`
 
-원천 자료(`dur_api_raw.json`)를 Git에 올릴지는 팀과 합의합니다. 원본 데이터는 공공데이터 포털 이용조건을 확인해야 합니다.
+원천 자료(`data/dur/dur_api_raw.json`)도 팀 합의에 따라 Git에 함께 올립니다. 그래서 변환기만 바꾼 경우에는 API를 다시 받지 않고 매핑을 다시 만들 수 있습니다. `data/`는 `.gitignore`에 들어 있으므로 두 파일을 갱신할 때는 `git add -f data/dur/dur_api_raw.json data/dur/dur_mapping.json`으로 추가합니다. 원본 데이터는 공공데이터 포털 이용조건을 따릅니다.
 
 ## 확인 예시 (복용 안내가 아님)
 `http://127.0.0.1:8000/compare?item_seq=199201802&item_seq=199300273`에서 **검사하기**를 누르면 케토코나졸(코모졸크림)과 돔페리돈(멕시롱액)의 병용금기 관계가 표시됩니다. 매핑되지 않은 규칙이 남아 있어 검사 완료는 `아니요`로 표시되는 것이 정상입니다.
@@ -57,7 +57,7 @@ python -m unittest discover -s tests -p 'test_dur*.py' -v
 - 한쪽에 A/I 식별자만 있어 M 코드 목록이 비어 있는 복합 규칙도 로딩합니다. 해당 규칙만 미확인으로 집계하고, 나머지 판정 가능한 단일·복합 규칙은 계속 검사합니다.
 - DUR 성분코드나 복합 구성성분 식별자가 없어 제외된 원천 행이 남으면 `mapping_complete=true`여도 전체 검사를 완료로 표시하지 않습니다.
 
-따라서 변환기 변경 후에는 원본 API를 다시 받을 필요 없이, 로컬에 수집해 둔 `data/dur/dur_api_raw.json`이 있으면 그 파일에서 매핑 파일을 다시 만들 수 있습니다(저장소에는 포함되어 있지 않으므로 없으면 `python -m scripts.fetch_dur_api`부터 실행). 저장소 루트에서 `-m`으로 실행해야 `app` 모듈을 찾습니다.
+따라서 변환기 변경 후에는 원본 API를 다시 받을 필요 없이, 저장소에 포함된 `data/dur/dur_api_raw.json`에서 매핑 파일을 다시 만들 수 있습니다. 원천 자료 자체를 새로 받을 때만 `python -m scripts.fetch_dur_api`를 실행합니다(저장소 루트에서 `-m`으로 실행해야 `app` 모듈을 찾습니다).
 
 ```powershell
 python -c "from app.services.dur_mapping import main; main()"
