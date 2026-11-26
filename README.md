@@ -112,9 +112,9 @@ skin-medicine-finder/
     │   ├── photo.html
     │   ├── compare.html
     │   └── compare/
-    │       ├── selection.html
     │       ├── contraindications.html
-    │       └── duplicates.html
+    │       ├── duplicate_result.html
+    │       └── dur_result.html
     └── static/
         └── style.css
 ```
@@ -136,9 +136,9 @@ skin-medicine-finder/
 |---|---|---|
 | 약 검색·상세조회 | `search.py`, `search_sample.py` | `search.html`, `drug_detail.html` |
 | 사진 분류 | `photo.py` | `photo.html` |
-| 비교 화면 조립·공유 선택 영역 | `compare.py` | `compare.html`, `compare/selection.html` |
+| 비교 화면 조립·공유 선택 영역 | `compare.py` | `compare.html`, `compare/dur_result.html` |
 | 병용금기 | `contraindications.py` | `compare/contraindications.html` |
-| 동일성분 중복 | `duplicates.py` | `compare/duplicates.html` |
+| 동일성분 중복 | `duplicates.py` | `duplicates.html`, `compare/duplicate_result.html` |
 
 담당자는 자기 Python 파일에 요청 처리와 로직을, 대응하는 템플릿에 화면을 추가합니다. 새 요청 경로도 자기 파일의 `router`에 등록하면 되므로 `main.py`를 수정할 필요가 없습니다. 검색과 상세조회는 각각 `/`와 `/drug/{item_seq}`에서 처리합니다.
 
@@ -166,7 +166,7 @@ ZIP은 최초 시작본입니다. 이후 수정은 저장소를 기준으로 기
 ```bash
 git switch -c feature/duplicates
 # 자기 기능 파일을 수정하고 실행 확인
-git add app/features/duplicates.py app/templates/compare/duplicates.html
+git add app/features/duplicates.py app/templates/duplicates.html
 git commit -m "Implement ingredient duplicate check"
 git push -u origin feature/duplicates
 ```
