@@ -110,7 +110,6 @@ skin-medicine-finder/
     │   ├── photo.html
     │   ├── compare.html
     │   └── compare/
-    │       ├── contraindications.html
     │       ├── duplicate_result.html
     │       └── dur_result.html
     └── static/
@@ -208,6 +207,16 @@ npm run test:e2e
 ```
 
 공통 DB나 캐시 DB는 현재 사용하지 않습니다. API 호출량·반복 조회·지연·장애가 실제 문제로 측정되거나, 전체 품목 성분 검색·결과 재현·사용자 이력 같은 영속 요구가 생길 때 다시 검토합니다. DUR 규칙·식별자 매핑처럼 기능 자체의 원천 자료 저장은 별도 판단입니다.
+
+## 병용금기 자료 다시 만들기
+
+병용금기는 `data/dur/dur_mapping.json`(식약처 DUR 성분정보 병용금기 API에서 만든 매핑)으로 검사합니다. 단일 규칙과 복합 규칙을 따로 평가하고, 판정할 수 없는 규칙이 남으면 검사 완료로 표시하지 않습니다. 자료를 다시 만들 때는 아래 순서로 실행합니다.
+
+```powershell
+python scripts/fetch_dur_api.py
+python -c "from app.services.dur_mapping import main; main()"
+python -m unittest discover -s tests -p 'test_dur*.py' -v
+```
 
 ## 08 API 실제 데이터 검증 (2026-10-07)
 
