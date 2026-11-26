@@ -43,6 +43,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid #26765a; outline-
 .photo-select, .photo-secondary { display: block; text-align: center; padding: 13px; border-radius: 10px; font-weight: 700; cursor: pointer; }
 .photo-select { color: white; background: #176447; }
 .photo-secondary { color: #176447; background: #e7f2eb; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.photo-selection-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0; padding: 12px 14px; background: white; border: 1px solid #dce6df; border-radius: 12px; box-shadow: 0 -4px 16px rgba(25, 53, 46, .08); }
+.photo-selection-bar[hidden] { display: none; }
+.photo-selection-bar p { margin: 0; font-weight: 700; font-size: 15px; }
+.photo-selection-buttons { display: flex; gap: 8px; margin-left: auto; }
+.photo-bar-primary, .photo-bar-secondary { padding: 10px 14px; border-radius: 8px; font-weight: 700; white-space: nowrap; }
+.photo-bar-primary { background: #176447; color: white; }
+.photo-bar-secondary { background: #e7f2eb; color: #176447; }
+@media (max-width: 600px) { .photo-selection-buttons { width: 100%; } .photo-bar-primary, .photo-bar-secondary { flex: 1; text-align: center; padding: 10px 8px; } }
 .photo-file { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; }
 .photo-file:focus-visible + .photo-submit, .photo-select:has(+ .photo-file:focus-visible) { outline: 3px solid #26765a; outline-offset: 3px; }
 .photo-submit { width: 100%; margin-top: 8px; }
