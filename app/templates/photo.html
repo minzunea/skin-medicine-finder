@@ -23,11 +23,14 @@
     <div class="photo-result"><strong>{{ results[0].label }} {{ "%.1f"|format(results[0].prob * 100) }}%</strong></div>
     {% if related %}
       <div id="photo-drugs">{% include "photo_drugs.html" %}</div>
-      <p id="photo-selection-status" role="status"></p>
-      <div id="photo-selection-actions" hidden>
-        <p id="photo-selection-count" class="muted"></p>
-        <a id="photo-compare-link" class="action-link" href="/compare">선택한 약 비교하기 →</a>
-        <a id="photo-search-link" class="photo-secondary" href="/">약 검색에서 더 추가하기</a>
+      <p id="photo-selection-status" class="visually-hidden" role="status"></p>
+      {# 약을 고르면 화면 아래에 붙어 있는 바: 스크롤 위치와 관계없이 바로 비교·추가할 수 있게 함 #}
+      <div id="photo-selection-actions" class="photo-selection-bar" hidden>
+        <p id="photo-selection-count"></p>
+        <div class="photo-selection-buttons">
+          <a id="photo-search-link" class="photo-bar-secondary" href="/">약 검색에서 추가</a>
+          <a id="photo-compare-link" class="photo-bar-primary" href="/compare">비교하기 →</a>
+        </div>
       </div>
       <script>
         const photoDrugs = document.getElementById('photo-drugs');
@@ -47,9 +50,9 @@
             link.href = photoSelection.url('/', active ? photoSelection.items : [...photoSelection.items, code]);
           });
           document.getElementById('photo-selection-actions').hidden = count === 0;
-          document.getElementById('photo-selection-count').textContent = count >= 2 ? `${count}개 선택했습니다.` : '1개 선택했습니다. 비교하려면 하나 더 선택하세요.';
+          document.getElementById('photo-selection-count').textContent = count >= 2 ? `${count}개 선택` : '1개 선택 · 하나 더 고르면 비교할 수 있어요';
           document.getElementById('photo-compare-link').hidden = count < 2;
-          photoSelection.updateLinks('#photo-drugs a.search-drug-name, .header nav a, .photo-back, .photo-secondary, #photo-compare-link');
+          photoSelection.updateLinks('#photo-drugs a.search-drug-name, .header nav a, .photo-back, .photo-secondary, #photo-search-link, #photo-compare-link');
         }
         window.addEventListener('pageshow', () => {
           try {
