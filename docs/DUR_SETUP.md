@@ -36,7 +36,7 @@
 조건 중 하나라도 불명확하면 그 규칙은 `미확인`으로 남고, 전체 검사도 완료로 표시하지 않습니다. 현재 `dur_mapping.json`의 M→D 매핑은 단일 규칙에서 만들어져 복합 규칙 일부를 설명하지 못할 수 있습니다. 복합 유형/구성 필드를 새로 저장하려면 다음 과정을 다시 실행합니다.
 
 ```powershell
-python scripts/fetch_dur_api.py
+python -m scripts.fetch_dur_api
 python -c "from app.services.dur_mapping import main; main()"
 python -m unittest discover -s tests -p 'test_dur*.py' -v
 ```
@@ -57,7 +57,7 @@ python -m unittest discover -s tests -p 'test_dur*.py' -v
 - 한쪽에 A/I 식별자만 있어 M 코드 목록이 비어 있는 복합 규칙도 로딩합니다. 해당 규칙만 미확인으로 집계하고, 나머지 판정 가능한 단일·복합 규칙은 계속 검사합니다.
 - DUR 성분코드나 복합 구성성분 식별자가 없어 제외된 원천 행이 남으면 `mapping_complete=true`여도 전체 검사를 완료로 표시하지 않습니다.
 
-따라서 변환기 변경 후에는 원본 API를 다시 받을 필요 없이, 로컬에 수집해 둔 `data/dur/dur_api_raw.json`이 있으면 그 파일에서 매핑 파일을 다시 만들 수 있습니다(저장소에는 포함되어 있지 않으므로 없으면 `fetch_dur_api.py`부터 실행).
+따라서 변환기 변경 후에는 원본 API를 다시 받을 필요 없이, 로컬에 수집해 둔 `data/dur/dur_api_raw.json`이 있으면 그 파일에서 매핑 파일을 다시 만들 수 있습니다(저장소에는 포함되어 있지 않으므로 없으면 `python -m scripts.fetch_dur_api`부터 실행). 저장소 루트에서 `-m`으로 실행해야 `app` 모듈을 찾습니다.
 
 ```powershell
 python -c "from app.services.dur_mapping import main; main()"
@@ -66,4 +66,4 @@ python -m unittest discover -s tests -p "test_dur*.py" -v
 
 새로 생성한 `dur_mapping.json`을 실제 검사에 사용하려면 위 변환을 반드시 실행해야 합니다. 이전 형식의 매핑 파일에는 구성성분별 `left_components`/`right_components`가 없으므로 복합 규칙은 미확인으로 처리됩니다.
 
-> 현재 저장소의 `data/dur/dur_mapping.json`은 2026-10-16에 만든 이전 형식입니다. 그래서 화면에 "복합 규칙 632건 중 판정 가능 0건"으로 표시됩니다. 복합 규칙을 판정하려면 위 과정을 실행해 매핑 파일을 다시 만들어야 합니다.
+> 현재 저장소의 `data/dur/dur_mapping.json`은 2026-11-26에 API 원천 1,836건으로 다시 만든 새 형식입니다. 복합 규칙 706건 중 458건은 판정 가능, 248건은 구성성분 매핑이 불충분해 미확인입니다(이전 형식에서는 632건 모두 미확인). DUR API를 쓰려면 공공데이터포털에서 "의약품안전사용서비스(DUR)성분정보" 활용신청이 필요합니다.
