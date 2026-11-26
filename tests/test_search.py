@@ -58,11 +58,13 @@ class SearchRequests(unittest.IsolatedAsyncioTestCase):
 
     async def test_duplicate_fragment_shows_result_without_full_page(self):
         from app.services.ingredient_data import SAMPLE_DRUGS
-        with patch("app.features.duplicates.fetch_selected_drugs", return_value=(
+        with patch("app.features.compare.fetch_selected_drugs", return_value=(
             {TYLENOL: SAMPLE_DRUGS[TYLENOL], PANKOL: SAMPLE_DRUGS[PANKOL]},
             {"sample": True, "issues": []},
         )):
-            body = await self.get(f"/compare/duplicates?item_seq={TYLENOL}&item_seq={PANKOL}&check=1&fragment=1")
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                response = await client.post("/compare/check", data={"item_seq": [TYLENOL, PANKOL]})
+        body = response.json()["duplicates"]
         self.assertIn("아세트아미노펜", body)
         self.assertIn("같은 성분이 들어 있어요", body)
         self.assertIn("총 함량: 확인할 수 없음", body)

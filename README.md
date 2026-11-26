@@ -7,7 +7,7 @@
 
 FastAPI 한 앱이 Jinja2로 HTML을 렌더링하고 CSS도 제공합니다. 별도 프론트 서버나 프론트 빌드 과정이 없습니다.
 
-약 검색(`/`), 약 상세조회(`/drug/{품목기준코드}`), 사진 분류(`/photo`), 약 비교(`/compare`), 동일성분 비교(`/compare/duplicates`)를 제공합니다. 검색·상세조회는 e약은요 API를, 동일성분 비교는 선택된 2~5개 품목의 허가 상세·주성분 API를 실시간 조회합니다. 전체 품목 DB나 캐시 DB는 사용하지 않으며 API 키가 없으면 두 기능이 같은 품목코드의 고정 샘플로 실행됩니다. 병용금기는 아직 공통 선택 목록에 연결되지 않았습니다.
+약 검색(`/`), 약 상세조회(`/drug/{품목기준코드}`), 사진 분류(`/photo`), 약 비교(`/compare`, 동일성분 중복·병용금기)를 제공합니다. 검색·상세조회는 e약은요 API를, 약 비교는 선택된 2~5개 품목의 허가 상세·주성분 API를 실시간 조회하고 병용금기는 `data/dur/dur_mapping.json`(식약처 DUR 성분정보 API에서 만든 매핑)으로 확인합니다. 전체 품목 DB나 캐시 DB는 사용하지 않으며 API 키가 없으면 같은 품목코드의 고정 샘플로 실행됩니다.
 
 ## 실행
 
@@ -99,9 +99,7 @@ skin-medicine-finder/
     │   ├── search.py
     │   ├── search_sample.py
     │   ├── photo.py
-    │   ├── compare.py
-    │   ├── contraindications.py
-    │   └── duplicates.py
+    │   └── compare.py
     ├── services/
     │   ├── __init__.py
     │   └── selection.py
@@ -136,13 +134,11 @@ skin-medicine-finder/
 |---|---|---|
 | 약 검색·상세조회 | `search.py`, `search_sample.py` | `search.html`, `drug_detail.html` |
 | 사진 분류 | `photo.py` | `photo.html` |
-| 비교 화면 조립·공유 선택 영역 | `compare.py` | `compare.html`, `compare/dur_result.html` |
-| 병용금기 | `contraindications.py` | `compare/contraindications.html` |
-| 동일성분 중복 | `duplicates.py` | `duplicates.html`, `compare/duplicate_result.html` |
+| 약 비교 (동일성분 중복·병용금기) | `compare.py` | `compare.html`, `compare/duplicate_result.html`, `compare/dur_result.html` |
 
 담당자는 자기 Python 파일에 요청 처리와 로직을, 대응하는 템플릿에 화면을 추가합니다. 새 요청 경로도 자기 파일의 `router`에 등록하면 되므로 `main.py`를 수정할 필요가 없습니다. 검색과 상세조회는 각각 `/`와 `/drug/{item_seq}`에서 처리합니다.
 
-비교 화면은 선택 영역과 두 기능 템플릿을 include로 조립합니다. 병용금기와 동일성분은 별도 블록으로 구현합니다. 다른 기능의 블록도 필요하면 수정할 수 있으며 진행 중인 작업과 겹치면 먼저 범위를 알립니다. `/compare/contraindications`는 개발용 HTML 조각입니다. `/compare/duplicates`는 약 선택 폼과 결과를 포함한 독립 화면입니다. 비교 화면의 동일성분 블록에서 이 화면으로 이동할 수 있습니다.
+비교 화면(`/compare`)에서 **검사하기**를 누르면 `POST /compare/check`가 성분을 한 번 조회해 동일성분 결과(`compare/duplicate_result.html`)와 병용금기 결과(`compare/dur_result.html`)를 함께 돌려줍니다.
 
 `main.py`, `views.py`, `base.html`, `style.css`, 비교 화면 조립과 선택 영역은 공통 파일입니다. 수정 전 팀원과 조율합니다. 검색·비교·동일성분 화면은 GET 쿼리의 반복 `item_seq`로 선택 목록을 공유합니다. 독립 비교 화면에서도 선택을 바꿀 수 있습니다. 검색·동일성분은 런타임 DB 없이 각 공식 API를 조회하고, 블록마다 요청·결과·오류를 독립 처리합니다.
 
@@ -166,7 +162,7 @@ ZIP은 최초 시작본입니다. 이후 수정은 저장소를 기준으로 기
 ```bash
 git switch -c feature/duplicates
 # 자기 기능 파일을 수정하고 실행 확인
-git add app/features/duplicates.py app/templates/duplicates.html
+git add app/features/compare.py app/templates/compare/duplicate_result.html
 git commit -m "Implement ingredient duplicate check"
 git push -u origin feature/duplicates
 ```
@@ -196,11 +192,11 @@ npm run test:e2e
 
 ## 동일성분 중복 확인
 
-검색 결과에서 약 2~5개를 선택한 뒤 `/compare`의 **동일성분 비교 열기**를 누릅니다. API 키가 없으면 검색과 동일성분 기능이 함께 사용하는 타이레놀·판콜에이·후시딘·어린이타이레놀 품목코드로 화면과 로직을 확인합니다. 표본은 실제 서비스 조회를 대신하지 않습니다.
+검색 결과에서 약 2~5개를 선택한 뒤 `/compare`에서 **검사하기**를 누릅니다. API 키가 없으면 검색과 동일성분 기능이 함께 사용하는 타이레놀·판콜에이·후시딘·어린이타이레놀 품목코드로 화면과 로직을 확인합니다. 표본은 실제 서비스 조회를 대신하지 않습니다.
 
 - 비교 로직: `app/services/duplicates.py`
 - 실시간 자료 조회·검증: `app/services/ingredient_data.py`
-- 입력·결과 화면: `app/templates/duplicates.html`
+- 결과 화면: `app/templates/compare/duplicate_result.html`
 
 성분명 대신 원료코드로 비교하고 복합제의 모든 확인된 유효성분을 검사합니다. 같은 약이나 성분이 반복되어도 자기 자신과 중복으로 세지 않습니다. 미확인·부분 확인 약이 있으면 알려진 중복은 표시하되 검사 완료로 처리하지 않습니다. 알 수 없는 품목도 성분 미확인으로 표시합니다. 염·수화물 등 코드가 다른 성분을 임의로 합치지 않습니다.
 
