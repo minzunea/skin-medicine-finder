@@ -61,12 +61,15 @@ class CompareDisplayTest(unittest.IsolatedAsyncioTestCase):
                            "condition_scope": "환자별 조건 미판정"}],
             "complete": True, "issues": [], "dosage_limitations": ["용량 미판정"],
         }
+        drugs = {"1": Drug("1", "첫 약", (Ingredient("A", "A"),)), "2": Drug("2", "둘째 약", (Ingredient("B", "B"),))}
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            with patch("app.features.contraindications.check_selected_with_api", return_value=result):
-                response = await client.post("/compare/contraindications", data={"item_seq": ["1", "2"], "fragment": "1"})
+            with (patch("app.features.compare.fetch_selected_drugs", return_value=(drugs, {"sample": False, "issues": []})),
+                  patch("app.features.compare.load_dur_mapping", return_value={}),
+                  patch("app.features.compare.evaluate_api_mapping", return_value=result)):
+                response = await client.post("/compare/check", data={"item_seq": ["1", "2"]})
         self.assertEqual(response.status_code, 200)
-        self.assertIn("환자별 조건 미판정", response.text)
-        self.assertIn("용량 미판정", response.text)
+        self.assertIn("환자별 조건 미판정", response.json()["dur"])
+        self.assertIn("용량 미판정", response.json()["dur"])
 
 
 class IngredientDeadlineTest(unittest.TestCase):
