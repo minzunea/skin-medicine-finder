@@ -210,7 +210,7 @@ npm run test:e2e
 
 ## 병용금기 자료 다시 만들기
 
-병용금기는 `data/dur/dur_mapping.json`(식약처 DUR 성분정보 병용금기 API에서 만든 매핑)으로 검사합니다. 단일 규칙과 복합 규칙을 따로 평가하고, 판정할 수 없는 규칙이 남으면 검사 완료로 표시하지 않습니다. 자료를 다시 만들 때는 아래 순서로 실행합니다.
+병용금기는 `data/dur/dur_mapping.json`(식약처 DUR 성분정보 병용금기 API에서 만든 매핑)으로 검사합니다. 단일 규칙과 복합 규칙을 따로 평가하고, 판정할 수 없는 규칙이 남으면 검사 완료로 표시하지 않습니다. 복합 규칙 판정 조건과 자료 범위는 [docs/DUR_SETUP.md](docs/DUR_SETUP.md)를 참고하세요. 자료를 다시 만들 때는 아래 순서로 실행합니다.
 
 ```powershell
 python scripts/fetch_dur_api.py
