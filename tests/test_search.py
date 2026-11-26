@@ -49,6 +49,13 @@ class SearchRequests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(f"/drug/{TYLENOL}", body)
         self.assertNotIn("판콜에이내복액", body)
 
+    async def test_compare_uses_at_most_max_selected_items(self):
+        codes = [TYLENOL, PANKOL, "202106954", "202200407", "202200525", "202200658"]
+        body = await self.get("/compare?" + "&".join(f"item_seq={code}" for code in codes))
+        self.assertIn('<span class="compare-count">5</span>', body)
+        self.assertNotIn("202200658", body)
+        self.assertNotIn("약을 2〜5개 선택해 주세요", body)
+
     async def test_compare_shows_selected_names_and_single_check_button(self):
         body = await self.get(f"/compare?item_seq={TYLENOL}&item_seq={PANKOL}")
         self.assertIn("타이레놀정500밀리그람", body)

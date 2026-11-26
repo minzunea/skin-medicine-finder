@@ -58,7 +58,8 @@ async def check(request: Request):
 
 @router.get("/compare", response_class=HTMLResponse)
 def page(request: Request):
-    selected = selected_items(request)
+    # 다른 화면과 같이 최대 개수까지만 사용해 개수 표시·목록·검사 대상이 어긋나지 않게 한다.
+    selected = selected_items(request)[:MAX_SELECTED_ITEMS]
     return templates.TemplateResponse(
         request=request,
         name="compare.html",

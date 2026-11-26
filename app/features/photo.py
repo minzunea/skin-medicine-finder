@@ -62,7 +62,9 @@ def download(url, path):
     except (OSError, http.client.HTTPException):
         if tmp_path is not None:
             tmp_path.unlink(missing_ok=True)
-        _last_download_failure = time.monotonic()
+        # 동시에 받은 다른 요청이 먼저 완성본을 올렸으면(Windows에서는 이때 replace가 거부됨) 실패가 아니다.
+        if not path.exists():
+            _last_download_failure = time.monotonic()
 
 
 def download_model():
