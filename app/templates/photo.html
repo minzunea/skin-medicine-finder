@@ -23,23 +23,36 @@
     <div class="photo-result"><strong>{{ results[0].label }} {{ "%.1f"|format(results[0].prob * 100) }}%</strong></div>
     {% if related %}
       <div id="photo-drugs">{% include "photo_drugs.html" %}</div>
-      <p id="photo-selection-status" role="status"></p>
+      <p id="photo-selection-status" class="visually-hidden" role="status"></p>
+      {# 약을 고르면 화면 아래에 붙어 있는 바: 스크롤 위치와 관계없이 바로 비교·추가할 수 있게 함 #}
+      <div id="photo-selection-actions" class="photo-selection-bar" hidden>
+        <p id="photo-selection-count"></p>
+        <div class="photo-selection-buttons">
+          <a id="photo-search-link" class="photo-bar-secondary" href="/">약 검색에서 추가</a>
+          <a id="photo-compare-link" class="photo-bar-primary" href="/compare">비교하기 →</a>
+        </div>
+      </div>
       <script>
         const photoDrugs = document.getElementById('photo-drugs');
         const photoSelectionLimit = {{ max_selected_items }};
         const photoSelection = new MedicineSelection({{ selected | tojson }}, photoSelectionLimit);
         function updatePhotoLinks() {
-          document.querySelectorAll('#photo-drugs a.search-drug-name, #photo-drugs a[data-photo-select], .header nav a').forEach(link => {
-            const url = new URL(link.href, location.href);
-            if (url.origin !== location.origin || !(url.pathname === '/' || url.pathname === '/compare' || url.pathname.startsWith('/drug/'))) return;
-            const values = [...photoSelection.items];
-            if (link.dataset.photoSelect && !values.includes(link.dataset.photoSelect)) {
-              if (values.length < photoSelectionLimit) values.push(link.dataset.photoSelect);
-              link.setAttribute('aria-disabled', String(photoSelection.items.length >= photoSelectionLimit));
-            } else if (link.dataset.photoSelect) link.removeAttribute('aria-disabled');
-            link.href = photoSelection.url(link.href, values);
+          const count = photoSelection.items.length;
+          // 선택 버튼은 그 자리에서 토글한다. href는 스크립트 없이 눌렀을 때의 이동 경로로 남겨 둔다.
+          document.querySelectorAll('#photo-drugs a[data-photo-select]').forEach(link => {
+            const code = link.dataset.photoSelect;
+            const active = photoSelection.has(code);
+            link.className = active ? 'search-selected' : 'search-select';
+            link.textContent = active ? '✓ 선택됨' : '선택';
+            link.setAttribute('aria-label', `${link.dataset.name} ${active ? '선택 해제' : '선택'}`);
+            link.setAttribute('aria-disabled', String(!active && count >= photoSelectionLimit));
+            link.closest('.search-result').classList.toggle('is-selected', active);
+            link.href = photoSelection.url('/', active ? photoSelection.items : [...photoSelection.items, code]);
           });
-          photoSelection.updateLinks('.photo-back, .photo-secondary');
+          document.getElementById('photo-selection-actions').hidden = count === 0;
+          document.getElementById('photo-selection-count').textContent = count >= 2 ? `${count}개 선택` : '1개 선택 · 하나 더 고르면 비교할 수 있어요';
+          document.getElementById('photo-compare-link').hidden = count < 2;
+          photoSelection.updateLinks('#photo-drugs a.search-drug-name, .header nav a, .photo-back, .photo-secondary, #photo-search-link, #photo-compare-link');
         }
         window.addEventListener('pageshow', () => {
           try {
@@ -49,9 +62,17 @@
         });
         photoDrugs.addEventListener('click', async (event) => {
           const selectionLink = event.target.closest('a[data-photo-select]');
-          if (selectionLink && selectionLink.getAttribute('aria-disabled') === 'true') {
+          if (selectionLink) {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
-            document.getElementById('photo-selection-status').textContent = `최대 ${photoSelectionLimit}개까지 선택할 수 있습니다.`;
+            const status = document.getElementById('photo-selection-status');
+            const existing = photoSelection.has(selectionLink.dataset.photoSelect);
+            if (!photoSelection.toggle(selectionLink.dataset.photoSelect)) {
+              status.textContent = `최대 ${photoSelectionLimit}개까지 선택할 수 있습니다.`;
+              return;
+            }
+            status.textContent = existing ? '선택을 해제했습니다.' : '약을 선택했습니다.';
+            updatePhotoLinks();
             return;
           }
           const link = event.target.closest('a[data-drug-page]');
