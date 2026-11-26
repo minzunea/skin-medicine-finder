@@ -1,12 +1,12 @@
 :root { font-family: system-ui, -apple-system, sans-serif; color: #19352e; background: #f5f8f6; line-height: 1.6; }
 * { box-sizing: border-box; }
-body { margin: 0; }
+body { margin: 0; word-break: keep-all; overflow-wrap: break-word; }
 a { color: inherit; text-decoration: none; }
 .header { padding: 22px max(24px, calc((100vw - 1000px) / 2)); background: white; border-bottom: 1px solid #dce6df; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .brand { font-weight: 750; font-size: 20px; }
 .brand span { display: block; font-size: 12px; font-weight: 400; color: #65776f; }
 nav { display: flex; gap: 8px; }
-nav a { padding: 8px 14px; border-radius: 8px; }
+nav a { padding: 8px 14px; border-radius: 8px; white-space: nowrap; }
 nav a[aria-current] { color: #176447; background: #e7f2eb; font-weight: 650; }
 main { max-width: 1000px; margin: 56px auto 72px; padding: 0 24px; }
 h1 { font-size: clamp(28px, 5vw, 38px); margin: 8px 0; letter-spacing: -.04em; }
@@ -64,7 +64,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #26765a; outline-
 #photo-drugs nav a[aria-current="page"] { background: #176447; color: #fff; }
 .search-mode { display: flex; gap: 8px; padding: 0; border: 0; margin: 0 0 16px; }
 .search-mode legend { font-size: 13px; color: #65776f; margin-bottom: 6px; }
-.search-mode label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d1dbd5; border-radius: 999px; padding: 6px 12px; margin: 0; cursor: pointer; }
+.search-mode label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border: 1px solid #d1dbd5; border-radius: 999px; padding: 6px 12px; margin: 0; cursor: pointer; }
 .search-mode label:has(input:checked) { color: #176447; border-color: #176447; background: #e7f2eb; font-weight: 700; }
 .search-mode input { width: auto; margin: 0; accent-color: #176447; }
 .search-results { list-style: none; padding: 0; display: grid; gap: 10px; }
