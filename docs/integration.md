@@ -33,10 +33,10 @@ Basecamp는 진행과 논의의 기록이다. 스키마나 규칙 전문을 복�
 
 ```text
 /compare?item_seq=202106092&item_seq=198900672
-/compare/duplicates?item_seq=202106092&item_seq=198900672&check=1
+POST /compare/check (form: item_seq=202106092&item_seq=198900672)
 ```
 
-동일성분 경로는 HTML을 반환한다. Python 서비스의 결과 자료형은 `DuplicateResult`이며 JSON HTTP API가 이미 존재한다는 의미는 아니다. `duplicates_complete`는 **선택한 약들의 유효성분 확인 완료 여부**이고 전체 데이터 수집 완료·함량 검증 완료·병용 안전성을 뜻하지 않는다. API 실패·자료 없음·응답 불완전을 중복 없음으로 표시하지 않는다.
+`/compare/check`는 동일성분·병용금기 결과 HTML 조각을 JSON에 담아 반환한다. Python 서비스의 결과 자료형은 `DuplicateResult`이며 JSON HTTP API가 이미 존재한다는 의미는 아니다. `duplicates_complete`는 **선택한 약들의 유효성분 확인 완료 여부**이고 전체 데이터 수집 완료·함량 검증 완료·병용 안전성을 뜻하지 않는다. API 실패·자료 없음·응답 불완전을 중복 없음으로 표시하지 않는다.
 
 ## 3. 기능 경계와 남은 통합
 
@@ -48,8 +48,8 @@ Basecamp는 진행과 논의의 기록이다. 스키마나 규칙 전문을 복�
 |---|---|---|
 | 검색·상세조회·e약은요 | 김진우 | `search.py`와 검색·상세 템플릿, 품목 선택 |
 | 사진 분류·검색 연결 | 김민준 | `photo.py`, 사진 템플릿, 모델·라벨·키워드 |
-| 병용금기·DUR | 김태영 | `contraindications.py`와 병용금기 템플릿 |
-| 동일성분·주성분 자료 | 박상재 | `duplicates.py`, 성분 조회·검증 서비스·결과 화면 |
+| 병용금기·DUR | 김태영 | `services/dur_api_check.py`, `compare/dur_result.html`, `data/dur/` |
+| 동일성분·주성분 자료 | 박상재 | `services/duplicates.py`, 성분 조회·검증 서비스, `compare/duplicate_result.html` |
 | 비교 조립·공유 선택 영역·공통 화면 | 박상재 조율, 연결 담당자 공동 리뷰 | `compare.py`, 비교 템플릿·선택 영역·공통 CSS |
 | 앱 설정·라우터·환경 연결 | 김진우 조율, 관련 담당자 공동 리뷰 | `main.py`, `views.py`, 설정·의존성 |
 

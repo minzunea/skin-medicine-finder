@@ -6,13 +6,27 @@ from app.views import templates
 from app.services.selection import selected_items, selection_url
 from app.features.search import named_items
 from app.schemas import MIN_COMPARE_ITEMS, MAX_SELECTED_ITEMS
-from app.features.contraindications import _check_item_seqs, _error_result
 from app.services.duplicates import compare_ingredients
 from app.services.dur_api_check import DURMappingUnavailable, evaluate_api_mapping, load_dur_mapping
 from app.services.ingredient_data import fetch_selected_drugs
 
 router = APIRouter()
 COMPARE_TIMEOUT = 20.0
+
+
+def _check_item_seqs(values):
+    values = list(dict.fromkeys(v.strip() for v in values if isinstance(v, str) and v.strip()))
+    if not MIN_COMPARE_ITEMS <= len(values) <= MAX_SELECTED_ITEMS:
+        raise ValueError(f"서로 다른 약을 {MIN_COMPARE_ITEMS}~{MAX_SELECTED_ITEMS}개 선택해 주세요.")
+    if any(not v.isascii() or not v.isdigit() or len(v) > 30 for v in values):
+        raise ValueError("품목기준코드(item_seq)는 숫자 문자열이어야 합니다.")
+    return values
+
+
+def _error_result(items, message):
+    return {"items": items, "medicines": [], "relations": [], "found": False,
+            "complete": False, "issues": [message], "dosage_limitations": [], "status": "error", "source": "미확인",
+            "as_of": "미확인", "message": "병용금기 검사를 완료하지 못했습니다."}
 
 
 @router.post("/compare/check")
@@ -48,8 +62,7 @@ def page(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="compare.html",
-        context={"selected": selected, "selected_drugs": named_items(selected[:MAX_SELECTED_ITEMS]), "min_items": MIN_COMPARE_ITEMS, "max_items": MAX_SELECTED_ITEMS, "duplicates_url": selection_url("/compare/duplicates", selected),
-                    "dur_url": selection_url("/compare/contraindications", selected),
+        context={"selected": selected, "selected_drugs": named_items(selected[:MAX_SELECTED_ITEMS]), "min_items": MIN_COMPARE_ITEMS, "max_items": MAX_SELECTED_ITEMS,
                     "search_url": selection_url("/", selected), "photo_url": selection_url("/photo", selected),
                     "active": "compare", "title": "약 비교", "description": "선택한 약의 병용금기와 동일성분 중복을 확인하는 공간입니다."},
     )

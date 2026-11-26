@@ -4,6 +4,12 @@
 {% for relation in result.relations %}
 <article class="ingredient-card">
   <h3>{{ relation.ingredient_names|join(' ↔ ') }}</h3>
+  {% if relation.rule_type == 'compound' %}
+  <p class="muted">복합 성분 조건 · 원천 행 {{ relation.source_row }}</p>
+  {% if relation.compound_components %}
+  <p>복합 구성: 왼쪽 ({% for component in relation.compound_components.left %}{{ component.name }}{% if not loop.last %} + {% endif %}{% endfor %}) ↔ 오른쪽 ({% for component in relation.compound_components.right %}{{ component.name }}{% if not loop.last %} + {% endif %}{% endfor %})</p>
+  {% endif %}
+  {% endif %}
   {% for pair in relation.drug_pairs %}<p>{{ pair[0].name }} ↔ {{ pair[1].name }}</p>{% endfor %}
   <p>{{ relation.reason }}</p><p class="muted">적용 조건: {{ relation.conditions }}</p>
   {% if relation.condition_scope %}<p class="muted">{{ relation.condition_scope }}</p>{% endif %}
@@ -16,6 +22,7 @@
 <p class="result-summary" role="status">병용금기 여부를 모두 확인하지 못했어요.</p>
 {% endif %}
 {% if not result.complete %}<p>일부 성분이나 조건은 확인되지 않았습니다.</p>{% endif %}
+{% if result.compound_coverage %}<p class="muted">복합 규칙 적용 현황: 전체 {{ result.compound_coverage.total }}건 중 판정 가능 {{ result.compound_coverage.evaluable }}건, 미확인 {{ result.compound_coverage.unresolved }}건</p>{% endif %}
 {% if result.issues %}<details><summary>확인되지 않은 내용</summary><ul>{% for issue in result.issues %}<li>{{ issue }}</li>{% endfor %}</ul></details>{% endif %}
 {% if result.dosage_limitations %}<p>함량·용량 관련 확인 제한:</p><ul>{% for limitation in result.dosage_limitations %}<li>{{ limitation }}</li>{% endfor %}</ul>{% endif %}
 <p class="muted">조회 결과만으로 함께 사용해도 안전한지 판단할 수 없습니다.</p>
