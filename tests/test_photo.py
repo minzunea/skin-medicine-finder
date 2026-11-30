@@ -104,7 +104,7 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
         ):
             response = await self.upload(image_bytes())
         self.assertIn('href="/?item_seq=123"', response.text)
-        self.assertIn('aria-label="제품 선택"', response.text)
+        self.assertIn('aria-label="제품 비교하기"', response.text)
 
     async def test_uncertain_result_does_not_search_for_drugs(self):
         self.classify.return_value = [{"cls": "acne", "label": "여드름", "prob": 0.3}]
@@ -112,20 +112,17 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
             await self.upload(image_bytes())
         lookup.assert_not_called()
 
-    async def test_insect_bite_uses_specific_term_and_shows_efficacy_and_source(self):
+    async def test_insect_bite_uses_specific_term_and_shows_source(self):
         self.classify.return_value = [{"cls": "insect_bite", "label": "벌레 물림", "prob": 0.85}]
-        long_efficacy = "이 약은 습진, 피부염, 땀띠, 옻 등에 의한 피부염, 가려움, 벌레물린데, 두드러기에 사용합니다. " + ("안내 " * 30)
         with patch.object(photo.search, "api_key", return_value="test"), patch.object(
             photo.search,
             "request_items",
-            return_value=([{"itemSeq": "199201236", "itemName": "물린디액", "entpName": "신신제약(주)", "efcyQesitm": long_efficacy}], 67),
+            return_value=([{"itemSeq": "199201236", "itemName": "물린디액", "entpName": "신신제약(주)"}], 67),
         ) as request:
             response = await self.upload(image_bytes())
         self.assertEqual(unquote(request.call_args[0][0]), "efcyQesitm=벌레물린데")
         self.assertIn("표시 순서는 추천 순위가 아니며", response.text)
         self.assertIn("출처: 식품의약품안전처 e약은요", response.text)
-        self.assertIn("이 약은 습진, 피부염", response.text)
-        self.assertIn("…", response.text)
 
     async def test_photo_drugs_distinguishes_empty_and_error_states(self):
         with patch.object(photo.search, "api_key", return_value="test"), patch.object(
@@ -163,7 +160,7 @@ class PhotoRequests(unittest.IsolatedAsyncioTestCase):
             seventh = await self.client.get("/photo/drugs?label=acne&page=7")
         self.assertIn("제품25", sixth.text)
         self.assertIn("제품30", seventh.text)
-        self.assertIn('aria-label="제품30 선택"', seventh.text)
+        self.assertIn('aria-label="제품30 비교하기"', seventh.text)
         self.assertIn('page=8', seventh.text)
         self.assertNotIn("제품25", seventh.text)
 

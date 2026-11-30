@@ -184,6 +184,7 @@ def page(request: Request):
         "query": query,
         "by": by,
         "sample_mode": not api_key(),
+        "sample_drug_names": [drug["itemName"] for drug in SAMPLE_DRUGS] if not api_key() and not query else [],
         "max_selected_items": MAX_SELECTED_ITEMS,
         "selected": selected,
         "photo_url": page_url("/photo", selected),

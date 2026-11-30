@@ -9,7 +9,7 @@
     </div>
   </aside>
   <div class="compare-content">
-    <div class="compare-toolbar"><div><h2>약 함께 확인하기</h2><p>선택한 약의 성분과 병용금기를 확인합니다.</p></div><button id="compare-run" class="action" type="button" {% if selected|length < min_items or selected|length > max_items %}disabled{% endif %}>검사하기 <span aria-hidden="true">→</span></button></div>
+    <div class="compare-toolbar"><div><h2>약 함께 확인하기</h2><p>선택한 약의 성분과 병용금기를 확인합니다.</p></div></div>
     {% if selected|length < min_items or selected|length > max_items %}<p class="muted">약을 {{ min_items }}〜{{ max_items }}개 선택해 주세요.</p>{% endif %}
     <section class="panel compare-result" aria-labelledby="duplicate-title">
       <div class="compare-result-heading"><span class="compare-result-icon" aria-hidden="true">≋</span><h2 id="duplicate-title">동일성분 중복 확인</h2></div>
@@ -23,7 +23,6 @@
 </div>
 <script>
 (() => {
-  const button = document.getElementById('compare-run');
   const sidebarToggle = document.getElementById('sidebar-toggle');
   const sidebarContent = document.getElementById('sidebar-content');
   const layout = document.querySelector('.compare-layout');
@@ -36,8 +35,10 @@
     layout.classList.toggle('sidebar-collapsed', collapsed);
   });
   const selected = {{ selected | tojson }};
-  button.addEventListener('click', async () => {
-    button.disabled = true;
+  const minItems = {{ min_items }};
+  const maxItems = {{ max_items }};
+  async function runCheck() {
+    if (selected.length < minItems || selected.length > maxItems) return;
     const outputs = [document.getElementById('duplicate-output'), document.getElementById('dur-output')];
     outputs.forEach(output => { output.textContent = '확인 중입니다…'; output.setAttribute('aria-busy', 'true'); });
     const form = new FormData();
@@ -53,9 +54,9 @@
       outputs.forEach(output => { output.textContent = error.message || '검사를 완료하지 못했습니다. 다시 시도해 주세요.'; });
     } finally {
       outputs.forEach(output => output.removeAttribute('aria-busy'));
-      button.disabled = false;
     }
-  });
+  }
+  runCheck();
 })();
 </script>
 {% endblock %}

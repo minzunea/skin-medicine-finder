@@ -91,7 +91,6 @@ PAGE_CONTEXT = {"active": "photo", "title": "사진 분류", "description": "피
 # insect_bite는 단순 "벌레" 검색 시 근육통 파스(에어신신파스 등)가 최상단에 섞이므로 식약처 허가 표현 "벌레물린데"를 사용한다.
 SEARCH_TERMS = {"acne": "여드름", "eczema_dermatitis": "습진", "insect_bite": "벌레물린데", "urticaria": "두드러기", "urticaria_insect_bite": "두드러기"}
 PHOTO_RESULT_LIMIT = 5
-EFFICACY_SUMMARY_LIMIT = 90
 DRUG_CACHE_SECONDS = 7 * 24 * 60 * 60
 _drug_cache = {}
 _drug_cache_lock = Lock()
@@ -126,13 +125,6 @@ def pagination(current, total):
     return pages
 
 
-def _efficacy_summary(item, limit=EFFICACY_SUMMARY_LIMIT):
-    text = " ".join((item.get("efcyQesitm") or "").split())
-    if len(text) <= limit:
-        return text
-    return text[:limit - 1].rstrip() + "…"
-
-
 def related_drugs(label_id, page=1):
     term = SEARCH_TERMS.get(label_id)
     if not term:
@@ -150,7 +142,7 @@ def related_drugs(label_id, page=1):
             items, total = search.sample_search("efcyQesitm", term)
             items = items[(page - 1) * PHOTO_RESULT_LIMIT:page * PHOTO_RESULT_LIMIT]
         result["items"] = [
-            {**item, "efficacy": _efficacy_summary(item), "check_url": "/?" + urlencode({"item_seq": item["itemSeq"]})}
+            {**item, "check_url": "/?" + urlencode({"item_seq": item["itemSeq"]})}
             for item in items[:PHOTO_RESULT_LIMIT]
         ]
         result["total"] = total
@@ -211,7 +203,8 @@ def render(request: Request, **context):
         request=request,
         name="photo.html",
         context={**PAGE_CONTEXT, "model_ready": load_model() is not None,
-                 "selected": selected, "max_selected_items": MAX_SELECTED_ITEMS,
+                 "selected": selected, "selected_drugs": search.named_items(selected),
+                 "max_selected_items": MAX_SELECTED_ITEMS,
                  "photo_url": selection_url("/photo", selected),
                  "search_url": selection_url("/", selected),
                  "compare_url": selection_url("/compare", selected), **context},
