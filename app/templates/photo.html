@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block introduction %}{% endblock %}
 {% block content %}
-<section class="photo-panel" aria-label="피부 사진 분석">
+<section class="photo-panel {% if related %}photo-panel-wide{% endif %}" aria-label="피부 사진 분석">
   {% if results %}
     <a class="photo-back" href="{{ photo_url }}" aria-label="처음으로">←</a>
     {% if uncertain %}
@@ -22,57 +22,102 @@
     {% else %}
     <div class="photo-result"><strong>{{ results[0].label }} {{ "%.1f"|format(results[0].prob * 100) }}%</strong></div>
     {% if related %}
-      <div id="photo-drugs">{% include "photo_drugs.html" %}</div>
-      <p id="photo-selection-status" class="visually-hidden" role="status"></p>
-      {# 약을 고르면 화면 아래에 붙어 있는 바: 스크롤 위치와 관계없이 바로 비교·추가할 수 있게 함 #}
-      <div id="photo-selection-actions" class="photo-selection-bar" hidden>
-        <p id="photo-selection-count"></p>
-        <div class="photo-selection-buttons">
-          <a id="photo-search-link" class="photo-bar-secondary" href="/">약 검색에서 추가</a>
-          <a id="photo-compare-link" class="photo-bar-primary" href="/compare">비교하기 →</a>
+      <div id="photo-workspace" class="search-workspace">
+        <div>
+          <div id="photo-drugs">{% include "photo_drugs.html" %}</div>
         </div>
+        <aside class="selection-panel" aria-live="polite">
+          <div class="search-selection-head"><h2 id="photo-selection-title">선택한 약 (0/{{ max_selected_items }})</h2><span id="photo-selection-count" class="search-selection-count" aria-hidden="true">0</span><button type="button" class="sidebar-toggle" id="photo-sidebar-toggle" aria-expanded="true" aria-label="선택한 약 접기">›</button></div>
+          <ul id="photo-selected-list" class="selected-list"></ul>
+          <a id="photo-search-link" class="detail-add selection-action" href="/">약 검색에서 추가 →</a>
+          <a id="photo-compare-link" class="action-link selection-action" href="/compare" hidden>비교하기 →</a>
+          <p id="photo-selection-hint" class="muted selection-action">비교할 약을 하나 더 선택해 주세요.</p>
+        </aside>
       </div>
+      <p id="photo-selection-status" class="visually-hidden" role="status"></p>
       <script>
-        const photoDrugs = document.getElementById('photo-drugs');
+        const photoWorkspace = document.getElementById('photo-workspace');
+        const photoStatus = document.getElementById('photo-selection-status');
         const photoSelectionLimit = {{ max_selected_items }};
-        const photoSelection = new MedicineSelection({{ selected | tojson }}, photoSelectionLimit);
+        const photoToggle = document.getElementById('photo-sidebar-toggle');
+        const photoCount = document.getElementById('photo-selection-count');
+        const photoSelection = new MedicineSelection({{ selected_drugs | tojson }}.map(item => ({code: item.item_seq, name: item.name})), photoSelectionLimit);
+        photoWorkspace.classList.add('sidebar-collapsed');
+        photoToggle.setAttribute('aria-expanded', 'false');
+        photoToggle.setAttribute('aria-label', '선택한 약 펼치기');
+        photoToggle.textContent = '‹';
+        photoToggle.addEventListener('click', () => {
+          const collapsed = photoToggle.getAttribute('aria-expanded') === 'true';
+          photoToggle.setAttribute('aria-expanded', String(!collapsed));
+          photoToggle.setAttribute('aria-label', (collapsed ? '선택한 약 펼치기' : '선택한 약 접기') + `, ${photoCount.textContent}개 선택됨`);
+          photoToggle.textContent = collapsed ? '‹' : '›';
+          photoWorkspace.classList.toggle('sidebar-collapsed', collapsed);
+        });
         function updatePhotoLinks() {
+          const codes = new Set(photoSelection.items.map(item => item.code));
           const count = photoSelection.items.length;
+          photoCount.textContent = count;
+          photoToggle.setAttribute('aria-label', (photoToggle.getAttribute('aria-expanded') === 'true' ? '선택한 약 접기' : '선택한 약 펼치기') + `, ${count}개 선택됨`);
+          document.getElementById('photo-selection-title').textContent = `선택한 약 (${count}/${photoSelectionLimit})`;
+          const list = document.getElementById('photo-selected-list');
+          list.replaceChildren();
+          for (const item of photoSelection.items) {
+            const li = document.createElement('li');
+            li.append(document.createTextNode(item.name + ' '));
+            const remove = document.createElement('a');
+            remove.href = photoSelection.url('/photo', photoSelection.items.filter(entry => entry.code !== item.code));
+            remove.dataset.selection = ''; remove.dataset.code = item.code;
+            remove.setAttribute('aria-label', item.name + ' 제거'); remove.textContent = '✕';
+            li.append(remove); list.append(li);
+          }
           // 선택 버튼은 그 자리에서 토글한다. href는 스크립트 없이 눌렀을 때의 이동 경로로 남겨 둔다.
           document.querySelectorAll('#photo-drugs a[data-photo-select]').forEach(link => {
             const code = link.dataset.photoSelect;
-            const active = photoSelection.has(code);
+            const active = codes.has(code);
             link.className = active ? 'search-selected' : 'search-select';
-            link.textContent = active ? '✓ 선택됨' : '선택';
-            link.setAttribute('aria-label', `${link.dataset.name} ${active ? '선택 해제' : '선택'}`);
+            link.textContent = active ? '✓ 선택됨' : '비교하기';
+            link.setAttribute('aria-label', `${link.dataset.name} ${active ? '선택 해제' : '비교하기'}`);
             link.setAttribute('aria-disabled', String(!active && count >= photoSelectionLimit));
             link.closest('.search-result').classList.toggle('is-selected', active);
-            link.href = photoSelection.url('/', active ? photoSelection.items : [...photoSelection.items, code]);
+            link.href = photoSelection.url('/photo', active ? photoSelection.items.filter(entry => entry.code !== code) : [...photoSelection.items, {code, name: link.dataset.name}]);
           });
-          document.getElementById('photo-selection-actions').hidden = count === 0;
-          document.getElementById('photo-selection-count').textContent = count >= 2 ? `${count}개 선택` : '1개 선택 · 하나 더 고르면 비교할 수 있어요';
+          document.getElementById('photo-search-link').hidden = count === 0;
           document.getElementById('photo-compare-link').hidden = count < 2;
+          document.getElementById('photo-selection-hint').hidden = count >= 2;
           photoSelection.updateLinks('#photo-drugs a.search-drug-name, .header nav a, .photo-back, .photo-secondary, #photo-search-link, #photo-compare-link');
         }
         window.addEventListener('pageshow', () => {
           try {
             photoSelection.restorePhotoReturn();
+            // restorePhotoReturn은 코드만 돌려주므로, 이 화면의 카드에서 이름을 찾아 채운다.
+            const cards = [...document.querySelectorAll('#photo-drugs a[data-photo-select]')];
+            photoSelection.items = photoSelection.items.map(item => {
+              if (typeof item !== 'string') return item;
+              const card = cards.find(c => c.dataset.photoSelect === item);
+              return {code: item, name: card ? card.dataset.name : item};
+            });
           } catch (_) { /* Keep the links usable if storage is unavailable. */ }
           updatePhotoLinks();
         });
-        photoDrugs.addEventListener('click', async (event) => {
-          const selectionLink = event.target.closest('a[data-photo-select]');
+        photoWorkspace.addEventListener('click', async (event) => {
+          const selectionLink = event.target.closest('a[data-photo-select], a[data-selection]');
           if (selectionLink) {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
-            const status = document.getElementById('photo-selection-status');
-            const existing = photoSelection.has(selectionLink.dataset.photoSelect);
-            if (!photoSelection.toggle(selectionLink.dataset.photoSelect)) {
-              status.textContent = `최대 ${photoSelectionLimit}개까지 선택할 수 있습니다.`;
+            const code = selectionLink.dataset.photoSelect || selectionLink.dataset.code;
+            const existing = photoSelection.has(code);
+            if (!existing && photoSelection.items.length >= photoSelectionLimit) {
+              photoStatus.textContent = `최대 ${photoSelectionLimit}개까지 선택할 수 있습니다.`;
               return;
             }
-            status.textContent = existing ? '선택을 해제했습니다.' : '약을 선택했습니다.';
+            photoSelection.toggle(existing ? code : {code, name: selectionLink.dataset.name});
+            if (!existing) {
+              photoWorkspace.classList.remove('sidebar-collapsed');
+              photoToggle.setAttribute('aria-expanded', 'true');
+              photoToggle.textContent = '›';
+            }
             updatePhotoLinks();
+            photoStatus.textContent = existing ? '선택한 약을 제거했습니다.' : '비교 목록에 추가했습니다.';
             return;
           }
           const link = event.target.closest('a[data-drug-page]');
