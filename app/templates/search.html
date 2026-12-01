@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
 {% if sample_mode %}
-<p class="notice"><strong>표본 모드</strong> · 인증키(<code>MFDS_API_KEY</code>)가 없어 표본 자료로만 검색합니다. 실제 조회 결과가 아닙니다.</p>
+<p class="notice"><strong>표본 모드</strong> · 인증키(<code>MFDS_API_KEY</code>)가 없어 표본 자료로만 검색합니다. 실제 조회 결과가 아닙니다.
+{% if sample_drug_names %}
+<details class="sample-drugs"><summary>표본약 보기</summary>
+<ul>{% for name in sample_drug_names %}<li>{{ name }}</li>{% endfor %}</ul>
+</details>
+{% endif %}</p>
 {% endif %}
 {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
 
@@ -11,10 +16,11 @@
   {% if selected %}<p>사용 중인 약을 검색해 선택한 뒤 약 비교에서 확인하세요.</p>{% endif %}
   <form method="get" action="/">
     {% for item_seq in selected %}<input type="hidden" name="item_seq" value="{{ item_seq }}">{% endfor %}
-    <fieldset class="search-mode"><legend>검색 기준</legend>
-      <label><input type="radio" name="by" value="name" {% if by == 'name' %}checked{% endif %}> 약 이름</label>
-      <label><input type="radio" name="by" value="symptom" {% if by == 'symptom' %}checked{% endif %}> 증상·효능</label>
-    </fieldset>
+    <label for="by">검색 기준</label>
+    <select id="by" name="by" class="search-mode">
+      <option value="name" {% if by == 'name' %}selected{% endif %}>약 이름</option>
+      <option value="symptom" {% if by == 'symptom' %}selected{% endif %}>증상·효능</option>
+    </select>
     <label for="query">검색어</label>
     <div class="input-row">
       <input id="query" name="q" type="search" value="{{ query }}" placeholder="예: 타이레놀, 두통">
@@ -33,9 +39,9 @@
       {% if drug.selected %}
       <a data-selection class="search-selected" href="{{ drug.remove_url }}" aria-label="{{ drug.name }} 선택 해제">✓ 선택됨</a>
       {% elif selected|length >= max_selected_items %}
-      <a data-selection class="search-select" aria-disabled="true" href="{{ drug.select_url }}" aria-label="{{ drug.name }} 선택">선택</a>
+      <a data-selection class="search-select" aria-disabled="true" href="{{ drug.select_url }}" aria-label="{{ drug.name }} 비교하기">비교하기</a>
       {% else %}
-      <a data-selection class="search-select" href="{{ drug.select_url }}" aria-label="{{ drug.name }} 선택">선택</a>
+      <a data-selection class="search-select" href="{{ drug.select_url }}" aria-label="{{ drug.name }} 비교하기">비교하기</a>
       {% endif %}
     </li>
     {% endfor %}
@@ -112,8 +118,8 @@
       if (!control) return;
       const active = codes.has(code);
       control.className = active ? 'search-selected' : 'search-select';
-      control.textContent = active ? '✓ 선택됨' : '선택';
-      control.setAttribute('aria-label', card.dataset.name + (active ? ' 선택 해제' : ' 선택'));
+      control.textContent = active ? '✓ 선택됨' : '비교하기';
+      control.setAttribute('aria-label', card.dataset.name + (active ? ' 선택 해제' : ' 비교하기'));
       control.href = withSelection(location.href, active ? selection.items.filter(item => item.code !== code) : [...selection.items, {code, name: card.dataset.name}]);
       control.setAttribute('aria-disabled', !active && selection.items.length >= maximum ? 'true' : 'false');
     });
@@ -132,8 +138,13 @@
     const existing = selection.items.some(item => item.code === code);
     if (!existing && selection.items.length >= maximum) { status.textContent = `최대 ${maximum}개까지 선택할 수 있습니다.`; return; }
     selection.toggle(existing ? code : {code, name: card.dataset.name});
+    if (!existing) {
+      workspace.classList.remove('sidebar-collapsed');
+      toggle.setAttribute('aria-expanded', 'true');
+      toggle.textContent = '›';
+    }
     refresh();
-    status.textContent = existing ? '선택한 약을 제거했습니다.' : '약을 선택했습니다.';
+    status.textContent = existing ? '선택한 약을 제거했습니다.' : '비교 목록에 추가했습니다.';
   });
   refresh();
 })();

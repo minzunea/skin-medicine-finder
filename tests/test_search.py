@@ -56,11 +56,12 @@ class SearchRequests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("202200658", body)
         self.assertNotIn("약을 2〜5개 선택해 주세요", body)
 
-    async def test_compare_shows_selected_names_and_single_check_button(self):
+    async def test_compare_shows_selected_names_and_runs_check_automatically(self):
         body = await self.get(f"/compare?item_seq={TYLENOL}&item_seq={PANKOL}")
         self.assertIn("타이레놀정500밀리그람", body)
         self.assertIn("판콜에이내복액", body)
-        self.assertIn('id="compare-run"', body)
+        self.assertNotIn('id="compare-run"', body)
+        self.assertIn("runCheck();", body)
         self.assertLess(body.index("동일성분 중복 확인"), body.index("병용금기 확인"))
 
     async def test_duplicate_fragment_shows_result_without_full_page(self):
