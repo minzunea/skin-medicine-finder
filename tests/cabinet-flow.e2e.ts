@@ -17,7 +17,7 @@ test('검색 결과를 상비약함에 추가하고, 수정 모달에서 유효�
 
   await screen.getByRole('link', '내 상비약함').tap();
   await expect(screen.getByText(TYLENOL, { exact: true })).toBeVisible();
-  await expect(screen.getByText('유효기간 미입력', { exact: false })).toBeVisible();
+  await expect(screen.getByText('유효기간 미입력', { exact: true }).first()).toBeVisible();
 
   await screen.getByRole('button', `${TYLENOL} 설정`).tap();
   await screen.getByRole('button', '수정하기').tap();
@@ -55,7 +55,7 @@ test('상비약함에 등록된 약을 비교용으로 선택해 약 비교 화�
 
   await screen.getByRole('link', '내 상비약함').tap();
   await screen.getByRole('button', `${TYLENOL} 비교하기`).tap();
-  await expect(screen.getByText('비교할 약을 하나 더 선택해 주세요', { exact: true })).toBeVisible();
+  await expect(screen.getByText('비교할 약을 하나 더 선택해 주세요.', { exact: true })).toBeVisible();
 
   await screen.getByRole('button', `${CHILD_TYLENOL} 비교하기`).tap();
   await screen.getByRole('link', '선택한 약 비교하기 →').tap();
