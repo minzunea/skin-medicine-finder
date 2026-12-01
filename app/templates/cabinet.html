@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="notice">이 목록은 <strong>이 기기의 이 브라우저</strong>에만 저장됩니다(localStorage). 다른 기기·브라우저나 시크릿 모드에서는 보이지 않고, 시크릿 모드는 탭을 닫으면 사라집니다.</p>
+<section class="panel cabinet-panel" aria-labelledby="cabinet-heading">
+  <div class="cabinet-panel-head">
+    <h2 id="cabinet-heading">등록한 약</h2>
+    <button type="button" id="cabinet-open-add" class="action">등록하기</button>
+  </div>
+  <div id="cabinet-banner" role="status" aria-live="polite"></div>
+  <div id="cabinet-compare-bar" class="cabinet-compare-bar" hidden>
+    <span id="cabinet-compare-count" class="muted"></span>
+    <a id="cabinet-compare-link" class="action-link" href="/compare" hidden>선택한 약 비교하기 →</a>
+    <p id="cabinet-compare-hint" class="muted" hidden>비교할 약을 하나 더 선택해 주세요.</p>
+  </div>
+  <ul id="cabinet-items" class="cabinet-items"></ul>
+  <p id="cabinet-empty" class="muted" hidden>등록한 약이 없습니다. "등록하기"를 눌러 추가하세요.</p>
+</section>
+
+<div id="cabinet-modal-overlay" class="cabinet-modal-overlay" hidden>
+  <div class="cabinet-modal" role="dialog" aria-modal="true" aria-labelledby="cabinet-modal-title">
+    <div class="cabinet-modal-head">
+      <h2 id="cabinet-modal-title">약 등록하기</h2>
+      <button type="button" id="cabinet-modal-close" aria-label="닫기">✕</button>
+    </div>
+    <form id="cabinet-modal-form" class="cabinet-modal-form">
+      <label for="cabinet-modal-name">약 이름</label>
+      <input id="cabinet-modal-name" type="text" required placeholder="예: 타이레놀정500밀리그람(아세트아미노펜)">
+      <label for="cabinet-modal-expiry">유효기간 (선택)</label>
+      <input id="cabinet-modal-expiry" type="date">
+      <label for="cabinet-modal-memo">메모 (선택)</label>
+      <input id="cabinet-modal-memo" type="text" placeholder="예: 안방 서랍">
+      <button class="action" type="submit" aria-label="상비약함에 저장">등록하기</button>
+    </form>
+  </div>
+</div>
+
+<script>
+(() => {
+  const list = document.getElementById('cabinet-items');
+  const empty = document.getElementById('cabinet-empty');
+  const banner = document.getElementById('cabinet-banner');
+
+  // 비교는 식약처 품목기준코드(item_seq)가 있는 항목만 가능하다. 수동 등록(manual-...)은 제외.
+  const maxSelected = {{ max_selected_items }};
+  const isRealItemSeq = code => /^\d+$/.test(code);
+  const compareSelection = new MedicineSelection([], maxSelected);
+  const compareBar = document.getElementById('cabinet-compare-bar');
+  const compareCount = document.getElementById('cabinet-compare-count');
+  const compareLink = document.getElementById('cabinet-compare-link');
+  const compareHint = document.getElementById('cabinet-compare-hint');
+
+  function refreshCompareBar() {
+    const count = compareSelection.items.length;
+    compareBar.hidden = count === 0;
+    compareCount.textContent = `${count}개 선택됨`;
+    compareLink.hidden = count < 2;
+    compareHint.hidden = count !== 1;
+    if (count >= 2) compareLink.href = compareSelection.url('/compare');
+  }
+
+  list.addEventListener('click', event => {
+    const button = event.target.closest('[data-cabinet-select]');
+    if (!button || button.getAttribute('aria-disabled') === 'true') return;
+    const code = button.dataset.cabinetSelect;
+    const existing = compareSelection.has(code);
+    compareSelection.toggle(existing ? code : { code, name: button.dataset.name });
+    refreshCompareBar();
+    render();
+  });
+
+  const overlay = document.getElementById('cabinet-modal-overlay');
+  const modalTitle = document.getElementById('cabinet-modal-title');
+  const modalForm = document.getElementById('cabinet-modal-form');
+  const modalName = document.getElementById('cabinet-modal-name');
+  const modalExpiry = document.getElementById('cabinet-modal-expiry');
+  const modalMemo = document.getElementById('cabinet-modal-memo');
+  let editingItemSeq = null; // null이면 등록 모드, 값이 있으면 그 품목을 수정하는 모드
+
+  function openModal(item) {
+    editingItemSeq = item ? item.item_seq : null;
+    modalTitle.textContent = item ? '약 정보 수정하기' : '약 등록하기';
+    modalName.value = item ? item.item_name : '';
+    modalExpiry.value = item ? item.expiry_date || '' : '';
+    modalMemo.value = item ? item.memo || '' : '';
+    overlay.hidden = false;
+    modalName.focus();
+  }
+
+  function closeModal() {
+    overlay.hidden = true;
+    modalForm.reset();
+    editingItemSeq = null;
+    document.querySelectorAll('.cabinet-menu').forEach(menu => { menu.hidden = true; });
+  }
+
+  document.getElementById('cabinet-open-add').addEventListener('click', () => openModal(null));
+  document.getElementById('cabinet-modal-close').addEventListener('click', closeModal);
+  overlay.addEventListener('click', event => { if (event.target === overlay) closeModal(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !overlay.hidden) closeModal(); });
+
+  modalForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const name = modalName.value.trim();
+    if (!name) return;
+    const expiry_date = modalExpiry.value;
+    const memo = modalMemo.value.trim();
+    if (editingItemSeq) {
+      Cabinet.update(editingItemSeq, { item_name: name, expiry_date, memo });
+    } else {
+      Cabinet.add(Cabinet.manualId(), name, { expiry_date, memo });
+    }
+    closeModal();
+    render();
+  });
+
+  function row(item, today) {
+    const status = Cabinet.classifyStatus(item.expiry_date, today);
+    const li = document.createElement('li');
+    li.className = `cabinet-item cabinet-item-${status}`;
+    li.dataset.itemSeq = item.item_seq;
+
+    const head = document.createElement('div');
+    head.className = 'cabinet-item-head';
+    const name = document.createElement('strong');
+    name.textContent = item.item_name;
+    const badge = document.createElement('span');
+    badge.className = `cabinet-badge cabinet-badge-${status}`;
+    badge.textContent = Cabinet.STATUS_LABEL[status];
+    head.append(name, badge);
+
+    if (isRealItemSeq(item.item_seq)) {
+      const active = compareSelection.has(item.item_seq);
+      const selectButton = document.createElement('button');
+      selectButton.type = 'button';
+      selectButton.className = active ? 'search-selected' : 'search-select';
+      selectButton.dataset.cabinetSelect = item.item_seq;
+      selectButton.dataset.name = item.item_name;
+      selectButton.textContent = active ? '✓ 선택됨' : '비교하기';
+      selectButton.setAttribute('aria-label', item.item_name + (active ? ' 선택 해제' : ' 비교하기'));
+      selectButton.setAttribute('aria-disabled', String(!active && compareSelection.items.length >= maxSelected));
+      head.append(selectButton);
+    }
+
+    const menuWrap = document.createElement('div');
+    menuWrap.className = 'cabinet-item-menu';
+    const settingsButton = document.createElement('button');
+    settingsButton.type = 'button';
+    settingsButton.className = 'cabinet-settings';
+    settingsButton.setAttribute('aria-haspopup', 'true');
+    settingsButton.setAttribute('aria-expanded', 'false');
+    settingsButton.setAttribute('aria-label', item.item_name + ' 설정');
+    settingsButton.textContent = '⋯';
+
+    const menu = document.createElement('div');
+    menu.className = 'cabinet-menu';
+    menu.hidden = true;
+    const editButton = document.createElement('button');
+    editButton.type = 'button';
+    editButton.textContent = '수정하기';
+    editButton.addEventListener('click', () => { menu.hidden = true; openModal(item); });
+    const removeButton = document.createElement('button');
+    removeButton.type = 'button';
+    removeButton.className = 'cabinet-menu-delete';
+    removeButton.textContent = '삭제하기';
+    removeButton.setAttribute('aria-label', item.item_name + ' 상비약함에서 삭제');
+    removeButton.addEventListener('click', () => {
+      Cabinet.remove(item.item_seq);
+      if (compareSelection.has(item.item_seq)) {
+        compareSelection.items = compareSelection.items.filter(entry => entry.code !== item.item_seq);
+        refreshCompareBar();
+      }
+      render();
+    });
+    menu.append(editButton, removeButton);
+
+    settingsButton.addEventListener('click', event => {
+      event.stopPropagation();
+      const willOpen = menu.hidden;
+      document.querySelectorAll('.cabinet-menu').forEach(other => { other.hidden = true; });
+      document.querySelectorAll('.cabinet-settings').forEach(btn => btn.setAttribute('aria-expanded', 'false'));
+      menu.hidden = !willOpen;
+      settingsButton.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    menuWrap.append(settingsButton, menu);
+    head.append(menuWrap);
+
+    const meta = document.createElement('p');
+    meta.className = 'cabinet-item-meta muted';
+    const expiryText = item.expiry_date ? `유효기간 ${item.expiry_date}` : '유효기간 미입력';
+    meta.textContent = item.memo ? `${expiryText} · ${item.memo}` : expiryText;
+
+    li.append(head, meta);
+    return li;
+  }
+
+  function render() {
+    const today = Cabinet.todayString();
+    const items = Cabinet.sortItems(Cabinet.load(), today);
+    list.replaceChildren(...items.map(item => row(item, today)));
+    empty.hidden = items.length > 0;
+
+    const expired = items.filter(item => Cabinet.classifyStatus(item.expiry_date, today) === 'expired').length;
+    const soon = items.filter(item => Cabinet.classifyStatus(item.expiry_date, today) === 'soon').length;
+    banner.textContent = expired || soon ? `만료 ${expired}건, 임박 ${soon}건` : '';
+  }
+
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.cabinet-menu').forEach(menu => { menu.hidden = true; });
+    document.querySelectorAll('.cabinet-settings').forEach(btn => btn.setAttribute('aria-expanded', 'false'));
+  });
+
+  render();
+})();
+</script>
+{% endblock %}

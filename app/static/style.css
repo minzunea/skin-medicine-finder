@@ -77,6 +77,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #26765a; outline-
 .search-select, .search-selected { flex-shrink: 0; white-space: nowrap; padding: 8px 13px; border-radius: 8px; font-weight: 700; }
 .search-select { color: #176447; background: #e7f2eb; }
 .search-selected { color: #176447; }
+.search-result-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
+.cabinet-add { flex-shrink: 0; white-space: nowrap; padding: 8px 13px; border-radius: 8px; font-weight: 700; font: inherit; border: 1px solid #d1dbd5; background: white; color: #19352e; cursor: pointer; }
+.cabinet-add:disabled { cursor: default; color: #65776f; background: #f1f4f2; }
 .selected-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; }
 .selected-list li { display: flex; align-items: center; gap: 8px; background: #e7f2eb; padding: 7px 10px; border-radius: 8px; }
 .selected-list a { font-weight: 700; color: #176447; }
@@ -191,5 +194,39 @@ button:focus-visible, input:focus-visible { outline: 3px solid #26765a; outline-
 .search-result { position: relative; transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
 .search-result:hover, .search-result:focus-within { border-color: #76a88a; box-shadow: 0 4px 14px rgba(28, 68, 44, .08); }
 .search-drug-name::after { content: ''; position: absolute; inset: 0; }
-.search-result .search-select, .search-result .search-selected { position: relative; z-index: 1; }
+.search-result .search-select, .search-result .search-selected, .search-result .cabinet-add { position: relative; z-index: 1; }
 .search-result .drug-detail-link { display: block; }
+.cabinet-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.cabinet-panel-head h2 { margin: 0; }
+#cabinet-banner:not(:empty) { padding: 12px 16px; background: #fdf0e8; color: #8a4a1f; border-radius: 8px; font-weight: 700; margin: 16px 0; }
+.cabinet-items { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 12px; }
+.cabinet-item { border: 1px solid #dce6df; border-radius: 12px; padding: 16px; display: grid; gap: 6px; }
+.cabinet-item-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cabinet-item-head strong { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
+.cabinet-compare-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+.cabinet-compare-bar[hidden] { display: none; }
+#cabinet-compare-link[hidden], #cabinet-compare-hint[hidden] { display: none; }
+.cabinet-item-meta { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.cabinet-badge { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.cabinet-badge-expired { background: #fbe3e1; color: #a3372a; }
+.cabinet-badge-soon { background: #fdeecb; color: #8a5a10; }
+.cabinet-badge-unset { background: #eef1ed; color: #65776f; }
+.cabinet-badge-ok { background: #e7f2eb; color: #176447; }
+
+.cabinet-item-menu { position: relative; margin-left: auto; }
+.cabinet-settings { padding: 4px 10px; border-radius: 8px; border: 1px solid #d1dbd5; background: white; font-size: 18px; line-height: 1; cursor: pointer; }
+.cabinet-menu { position: absolute; right: 0; top: calc(100% + 6px); background: white; border: 1px solid #dce6df; border-radius: 10px; box-shadow: 0 8px 24px rgba(28, 68, 44, .14); display: grid; min-width: 120px; overflow: hidden; z-index: 5; }
+.cabinet-menu[hidden] { display: none; }
+.cabinet-menu button { padding: 10px 14px; text-align: left; border: 0; background: white; font: inherit; cursor: pointer; white-space: nowrap; }
+.cabinet-menu button:hover { background: #f1f4f2; }
+.cabinet-menu-delete { color: #a3372a; }
+
+.cabinet-modal-overlay { position: fixed; inset: 0; background: rgba(15, 30, 22, .5); display: grid; place-items: center; padding: 20px; z-index: 50; }
+.cabinet-modal-overlay[hidden] { display: none; }
+.cabinet-modal { width: 100%; max-width: 420px; background: white; border-radius: 16px; padding: 28px; box-shadow: 0 20px 60px rgba(0, 0, 0, .25); }
+.cabinet-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.cabinet-modal-head h2 { margin: 0; }
+#cabinet-modal-close { border: 0; background: transparent; font-size: 20px; line-height: 1; color: #65776f; cursor: pointer; padding: 4px; }
+.cabinet-modal-form { display: flex; flex-direction: column; gap: 14px; }
+.cabinet-modal-form label { margin-bottom: 0; }
+.cabinet-modal-form button[type="submit"] { align-self: flex-end; margin-top: 10px; }

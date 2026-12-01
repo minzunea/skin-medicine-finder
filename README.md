@@ -15,8 +15,11 @@ FastAPI 한 앱이 Jinja2로 HTML을 렌더링하고 CSS·JS도 함께 제공합
 | `/drug/{품목기준코드}` | 약 상세 (효능·용법·주의사항 등) | 식약처 e약은요 API |
 | `/photo` | 피부 사진 분류 → 관련 약 목록 | 사진 분류 모델(ONNX), e약은요 효능 검색 |
 | `/compare` | 선택한 약의 동일성분 중복·병용금기 확인 | 허가 상세·주성분 API, `data/dur/dur_mapping.json` |
+| `/cabinet` | 내 상비약함: 등록한 약의 유효기간 관리 | 없음 (브라우저 `localStorage`만 사용) |
 
 - 선택한 약은 URL의 반복 `item_seq`로 화면 사이에 전달됩니다. 최대 5개까지 고를 수 있고, 비교는 2~5개일 때 실행됩니다. 계정이나 서버 저장소에는 저장하지 않습니다.
+- 내 상비약함은 검색·사진 분류·약 비교 화면의 "상비약함에 추가" 버튼으로 등록합니다. 등록 목록과 유효기간은 **이 기기의 이 브라우저**(`localStorage`)에만 저장되며 서버로 전송되지 않습니다. 기기나 브라우저를 바꾸면 동기화되지 않고, 시크릿 모드는 탭을 닫으면 사라집니다.
+- `/cabinet`에서도 식약처 품목기준코드가 있는 항목(검색·사진 분류에서 추가한 것)은 "비교하기"로 선택해 `/compare`로 보낼 수 있습니다. 수동 등록(이름만 직접 입력)한 항목은 품목기준코드가 없어 비교 대상이 될 수 없습니다.
 - 전체 품목 DB나 캐시 DB는 쓰지 않고 필요할 때 공식 API를 조회합니다. API 키가 없으면 같은 품목코드의 고정 샘플로 실행됩니다.
 
 ## 실행
@@ -122,14 +125,15 @@ skin-medicine-finder/
 │   ├── features/             # 기능별 요청 처리
 │   │   ├── search.py, search_sample.py
 │   │   ├── photo.py
-│   │   └── compare.py
+│   │   ├── compare.py
+│   │   └── cabinet.py        # 정적 셸만 렌더링, 실데이터는 cabinet.js가 localStorage에서 읽음
 │   ├── services/             # 기능 로직
 │   │   ├── selection.py      # 선택 목록 (item_seq) 공통 처리
 │   │   ├── ingredient_data.py, duplicates.py
 │   │   └── dur_api_check.py, dur_mapping.py
 │   ├── templates/            # base.html, search.html, drug_detail.html, photo.html, photo_drugs.html,
-│   │                         # compare.html, compare/duplicate_result.html, compare/dur_result.html
-│   └── static/               # style.css, selection.js
+│   │                         # compare.html, compare/duplicate_result.html, compare/dur_result.html, cabinet.html
+│   └── static/               # style.css, selection.js, cabinet.js
 ├── data/dur/dur_mapping.json # 병용금기 매핑
 ├── scripts/                  # 공공 API 수집·검증 도구
 ├── docs/                     # 팀 문서, 검증 기록
@@ -143,8 +147,9 @@ skin-medicine-finder/
 | 약 검색·상세 | `search.py`, `search_sample.py` | `search.html`, `drug_detail.html` |
 | 사진 분류 | `photo.py` | `photo.html`, `photo_drugs.html` |
 | 약 비교 | `compare.py` | `compare.html`, `compare/duplicate_result.html`, `compare/dur_result.html` |
+| 내 상비약함 | `cabinet.py` | `cabinet.html` (로직은 `static/cabinet.js`) |
 
-- 새 요청 경로는 자기 기능 파일의 `router`에 등록하면 되므로 `main.py`를 고칠 필요가 없습니다.
+- 새 요청 경로는 자기 기능 파일의 `router`에 등록하면 되므로 `main.py`를 고칠 필요가 없습니다. 다만 새 기능 자체를 추가할 때는 `main.py`의 라우터 등록 목록을 늘려야 하므로 공통 파일 조율 대상입니다.
 - `main.py`, `views.py`, `base.html`, `style.css`, `selection.js`, `services/selection.py`는 공통 파일입니다. 수정 전 팀원과 조율합니다.
 - 기능별 담당과 리뷰 연락처는 [docs/integration.md](docs/integration.md)에 있습니다.
 
@@ -175,6 +180,12 @@ git push -u origin feature/기능이름
 ```bash
 npm ci
 npm run test:e2e
+```
+
+내 상비약함 상태 분류 로직 (Node 내장 테스트러너, 설치 없이 실행):
+
+```bash
+node --test tests/test_cabinet_status.cjs
 ```
 
 - 러너가 FastAPI를 빈 포트에서 띄우고 Chromium으로 확인한 뒤 종료합니다. 설정은 `e2e.config.ts`, 결과는 `.e2e/`에 있습니다.
