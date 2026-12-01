@@ -6,12 +6,13 @@
   <title>{{ title }} · 피부약 찾으세요</title>
   <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}">
   <script src="{{ url_for('static', path='/selection.js') }}"></script>
+  <script src="{{ url_for('static', path='/cabinet.js') }}"></script>
 </head>
 <body>
   <header class="header">
     <a class="brand" href="/">피부약 찾으세요<span>일반의약품 정보</span></a>
     <nav aria-label="주요 메뉴">
-      {% for key, href, label in [('photo', '/photo', '사진 분류'), ('search', '/', '약 검색'), ('compare', '/compare', '약 비교')] %}
+      {% for key, href, label in [('photo', '/photo', '사진 분류'), ('search', '/', '약 검색'), ('compare', '/compare', '약 비교'), ('cabinet', '/cabinet', '내 상비약함')] %}
       <a href="{{ search_url if key == 'search' and search_url is defined else compare_url if key == 'compare' and compare_url is defined else photo_url if key == 'photo' and photo_url is defined else href }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
@@ -24,5 +25,14 @@
     {% block content %}{% endblock %}
   </main>
   <footer>일반의약품 정보 확인을 돕는 서비스입니다. 의료 진단이나 처방을 제공하지 않습니다.</footer>
+  <script>
+    document.addEventListener('click', event => {
+      const button = event.target.closest('[data-cabinet-add]');
+      if (!button) return;
+      const added = Cabinet.add(button.dataset.cabinetAdd, button.dataset.cabinetName);
+      button.textContent = added ? '상비약함에 추가됨' : '이미 등록됨';
+      button.disabled = true;
+    });
+  </script>
 </body>
 </html>

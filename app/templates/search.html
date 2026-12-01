@@ -36,6 +36,7 @@
     <li class="search-result {% if drug.selected %}is-selected{% endif %}" data-code="{{ drug.item_seq }}" data-name="{{ drug.name }}">
       <div><a class="search-drug-name" href="{{ drug.detail_url }}" aria-label="{{ drug.name }} 상세 보기">{{ drug.name }} <span class="drug-detail-link" aria-hidden="true">상세 보기 →</span></a>
       {% if drug.company %}<small>{{ drug.company }}</small>{% endif %}</div>
+      <div class="search-result-actions">
       {% if drug.selected %}
       <a data-selection class="search-selected" href="{{ drug.remove_url }}" aria-label="{{ drug.name }} 선택 해제">✓ 선택됨</a>
       {% elif selected|length >= max_selected_items %}
@@ -43,6 +44,8 @@
       {% else %}
       <a data-selection class="search-select" href="{{ drug.select_url }}" aria-label="{{ drug.name }} 비교하기">비교하기</a>
       {% endif %}
+      <button type="button" class="cabinet-add" data-cabinet-add="{{ drug.item_seq }}" data-cabinet-name="{{ drug.name }}" aria-label="{{ drug.name }} 상비약함에 추가">상비약함에 추가</button>
+      </div>
     </li>
     {% endfor %}
   </ul>
