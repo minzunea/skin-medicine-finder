@@ -4,7 +4,7 @@
   <aside class="compare-selection" aria-label="선택한 약 사이드바">
     <div class="compare-selection-head"><h2 id="sidebar-title">선택한 약</h2><span class="compare-count">{{ selected|length }}</span><button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-expanded="true" aria-controls="sidebar-content" aria-label="선택한 약 접기">‹</button></div>
     <div id="sidebar-content">
-    {% if selected_drugs %}<ul class="compare-drugs">{% for drug in selected_drugs %}<li><span class="compare-drug-mark" aria-hidden="true">✚</span><span>{{ drug.name }}</span></li>{% endfor %}</ul>{% else %}<p class="compare-empty">선택한 약이 없습니다.</p>{% endif %}
+    {% if selected_drugs %}<ul class="compare-drugs">{% for drug in selected_drugs %}<li><span class="compare-drug-mark" aria-hidden="true">✚</span><span>{{ drug.name }}</span><button type="button" class="cabinet-add" data-cabinet-add="{{ drug.item_seq }}" data-cabinet-name="{{ drug.name }}" aria-label="{{ drug.name }} 상비약함에 추가">상비약함에 추가</button></li>{% endfor %}</ul>{% else %}<p class="compare-empty">선택한 약이 없습니다.</p>{% endif %}
     <a class="compare-edit" href="{{ search_url }}">약 추가·변경 <span aria-hidden="true">→</span></a>
     </div>
   </aside>

@@ -8,7 +8,10 @@
   {% for item in related['items'] %}
   <div class="search-result">
     <div><a class="search-drug-name" href="/drug/{{ item.itemSeq }}" aria-label="{{ item.itemName }} 상세 보기">{{ item.itemName }} <span class="drug-detail-link" aria-hidden="true">상세 보기 →</span></a>{% if item.entpName %}<small>{{ item.entpName }}</small>{% endif %}</div>
+    <div class="search-result-actions">
     <a class="search-select" data-photo-select="{{ item.itemSeq }}" data-name="{{ item.itemName }}" href="{{ item.check_url }}" aria-label="{{ item.itemName }} 비교하기">비교하기</a>
+    <button type="button" class="cabinet-add" data-cabinet-add="{{ item.itemSeq }}" data-cabinet-name="{{ item.itemName }}" aria-label="{{ item.itemName }} 상비약함에 추가">상비약함에 추가</button>
+    </div>
   </div>
   {% endfor %}
   <nav aria-label="관련 약 검색 결과 페이지">
